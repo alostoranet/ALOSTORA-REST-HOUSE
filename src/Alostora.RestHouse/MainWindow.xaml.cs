@@ -278,7 +278,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private sealed record IptvChannelAdmin(string Id, string Name, string SourceUrl, string? LogoUrl, string? Category, bool IsEnabled, bool IsPublished, string SourceType, DateTime CreatedUtc, DateTime UpdatedUtc);
+    private sealed record IptvChannelAdmin(string Id, string Name, string SourceUrl, string? LogoUrl, string? Category, bool IsEnabled, bool IsPublished, string SourceType, DateTime CreatedUtc, DateTime UpdatedUtc, int ViewerCount, bool IsRunning);
     private sealed record IptvImportAdminResult(int Imported, IptvChannelAdmin[] Channels);
     private sealed record IptvRelayStatusAdmin(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
 
