@@ -36,7 +36,8 @@ public partial class MainWindow : Window
     private readonly HttpClient _http = new() { BaseAddress = new Uri("http://127.0.0.1:8097") };
     private readonly ObservableCollection<AdminVideo> _videos = new();
     private ICollectionView? _videosView;
-    private string? _selectedVideoFolderPath;\n    private string? _selectedIptvChannelId;
+    private string? _selectedVideoFolderPath;
+    private string? _selectedIptvChannelId;
     private readonly ObservableCollection<EpisodeCandidate> _episodeCandidates = new();
     private CategoryAdmin[] _categories = Array.Empty<CategoryAdmin>();
     private bool _suppressCustomerMessagePopup;
