@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 
 namespace Alostora.RestHouse;
@@ -12,6 +13,8 @@ public sealed record IptvStartSessionRequest(string ChannelId);
 public sealed record IptvStartSessionResponse(bool Started, string? LeaseId, string? ChannelId,
     string? ChannelName, string? PlaybackUrl, string Message);
 public sealed record IptvRelayStatus(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
+public sealed record IptvRelaySettings(int MaximumConcurrentChannels, int IdleStopSeconds);
+public sealed record IptvRelaySettingsRequest(int MaximumConcurrentChannels, int IdleStopSeconds);
 
 /// <summary>
 /// Pulls each published IPTV channel once and shares its local HLS output with LAN viewers.
@@ -33,8 +36,9 @@ public sealed class IptvRelayService : IHostedService
     private readonly IptvChannelService _channels;
     private readonly string? _configuredFfmpeg;
     private readonly string _streamRoot;
-    private readonly int _maximumConcurrentChannels;
-    private readonly TimeSpan _idleStopDelay;
+    private readonly string _settingsPath;
+    private int _maximumConcurrentChannels;
+    private int _idleStopSeconds;
     private readonly TimeSpan _leaseTimeout = TimeSpan.FromSeconds(45);
     private readonly ConcurrentDictionary<string, RelaySession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, RelaySession> _leases = new(StringComparer.Ordinal);
@@ -43,14 +47,48 @@ public sealed class IptvRelayService : IHostedService
     private Task? _cleanupTask;
 
     public IptvRelayService(IptvChannelService channels, string? configuredFfmpeg, string streamRoot,
-        int maximumConcurrentChannels = 2, int idleStopSeconds = 10)
+        int maximumConcurrentChannels = 2, int idleStopSeconds = 10, string? settingsPath = null)
     {
         _channels = channels;
         _configuredFfmpeg = configuredFfmpeg;
         _streamRoot = Path.GetFullPath(streamRoot);
-        _maximumConcurrentChannels = Math.Clamp(maximumConcurrentChannels, 1, 20);
-        _idleStopDelay = TimeSpan.FromSeconds(Math.Clamp(idleStopSeconds, 0, 300));
         Directory.CreateDirectory(_streamRoot);
+        _settingsPath = Path.GetFullPath(settingsPath ?? Path.Combine(Path.GetDirectoryName(_streamRoot)!, "iptv-settings.json"));
+
+        var saved = LoadSettings();
+        _maximumConcurrentChannels = Math.Clamp(saved?.MaximumConcurrentChannels ?? maximumConcurrentChannels, 1, 20);
+        _idleStopSeconds = Math.Clamp(saved?.IdleStopSeconds ?? idleStopSeconds, 0, 300);
+    }
+
+    public IptvRelaySettings GetSettings() =>
+        new(Volatile.Read(ref _maximumConcurrentChannels), Volatile.Read(ref _idleStopSeconds));
+
+    public IptvRelaySettings UpdateSettings(int maximumConcurrentChannels, int idleStopSeconds)
+    {
+        if (maximumConcurrentChannels is < 1 or > 20)
+            throw new ArgumentOutOfRangeException(nameof(maximumConcurrentChannels), "الحد الأقصى للقنوات يجب أن يكون بين 1 و20.");
+        if (idleStopSeconds is < 0 or > 300)
+            throw new ArgumentOutOfRangeException(nameof(idleStopSeconds), "مهلة الإيقاف يجب أن تكون بين 0 و300 ثانية.");
+
+        var updated = new IptvRelaySettings(maximumConcurrentChannels, idleStopSeconds);
+        lock (_settingsPath)
+        {
+            var temp = _settingsPath + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            File.WriteAllText(temp, JsonSerializer.Serialize(updated, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, _settingsPath, overwrite: true);
+            Volatile.Write(ref _maximumConcurrentChannels, maximumConcurrentChannels);
+            Volatile.Write(ref _idleStopSeconds, idleStopSeconds);
+        }
+        return updated;
+    }
+
+    private IptvRelaySettings? LoadSettings()
+    {
+        if (!File.Exists(_settingsPath)) return null;
+        try { return JsonSerializer.Deserialize<IptvRelaySettings>(File.ReadAllText(_settingsPath)); }
+        catch (JsonException) { return null; }
+        catch (IOException) { return null; }
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -114,7 +152,7 @@ public sealed class IptvRelayService : IHostedService
                     staleSession = existing;
                 }
 
-                if (_sessions.Count >= _maximumConcurrentChannels)
+                if (_sessions.Count >= Volatile.Read(ref _maximumConcurrentChannels))
                     return new(false, null, channel.Id, channel.Name, null,
                         $"وصل البرنامج إلى الحد الأقصى للقنوات المتزامنة ({_maximumConcurrentChannels}).");
 
@@ -221,7 +259,7 @@ public sealed class IptvRelayService : IHostedService
             sessions.Count(x => IsRunning(x.Process)),
             sessions.Sum(x => x.Leases.Count),
             _maximumConcurrentChannels,
-            (int)_idleStopDelay.TotalSeconds);
+            Volatile.Read(ref _idleStopSeconds));
     }
 
     public static bool IsPublicAddress(IPAddress address)
@@ -382,6 +420,7 @@ public sealed class IptvRelayService : IHostedService
             await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
             var toStop = new List<RelaySession>();
             var now = DateTime.UtcNow;
+            var idleStopDelay = TimeSpan.FromSeconds(Volatile.Read(ref _idleStopSeconds));
 
             await _gate.WaitAsync(cancellationToken);
             try
@@ -398,7 +437,7 @@ public sealed class IptvRelayService : IHostedService
 
                     if (!IsRunning(session.Process) ||
                         (session.Leases.IsEmpty &&
-                         (session.IdleSinceUtc ??= now) + _idleStopDelay <= now))
+                         (session.IdleSinceUtc ??= now) + idleStopDelay <= now))
                     {
                         _sessions.TryRemove(pair.Key, out _);
                         toStop.Add(session);
