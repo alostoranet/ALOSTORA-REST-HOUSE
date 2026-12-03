@@ -37,14 +37,15 @@ public sealed class IptvChannelServiceTests : IDisposable
     }
 
     [Fact]
-    public void PublicListNeverContainsProviderSourceUrl()
+    public void PublicListNeverContainsProviderSourceOrLogoUrls()
     {
         _service.Save(new SaveIptvChannelRequest(null, "قناة تجريبية", "https://provider.example/live.m3u8",
-            null, "عام", true, true));
+            "https://cdn.provider.example/logo.png", "عام", true, true));
 
         var published = Assert.Single(_service.ListPublished());
 
         Assert.Equal("قناة تجريبية", published.Name);
+        Assert.StartsWith("/api/iptv/logos/", published.LogoUrl);
         Assert.DoesNotContain("provider.example", System.Text.Json.JsonSerializer.Serialize(published));
     }
 
