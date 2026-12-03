@@ -54,7 +54,8 @@ $requiredRoutes = @(
     '/api/iptv/sessions',
     '/api/iptv/stream/',
     '/api/admin/iptv/channels',
-    '/api/admin/iptv/status'
+    '/api/admin/iptv/status',
+    '/api/admin/iptv/settings'
 )
 foreach ($route in $requiredRoutes) {
     if (-not $app.Contains($route)) { throw ("Missing API route: " + $route) }
