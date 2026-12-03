@@ -259,9 +259,15 @@ public sealed class IptvRelayService : IHostedService
         return new IptvRelayStatus(
             sessions.Count(x => IsRunning(x.Process)),
             sessions.Sum(x => x.Leases.Count),
-            _maximumConcurrentChannels,
+            Volatile.Read(ref _maximumConcurrentChannels),
             Volatile.Read(ref _idleStopSeconds));
     }
+
+    public int GetViewerCount(string channelId) =>
+        _sessions.TryGetValue(channelId, out var session) ? session.Leases.Count : 0;
+
+    public bool IsChannelRunning(string channelId) =>
+        _sessions.TryGetValue(channelId, out var session) && IsRunning(session.Process);
 
     public static bool IsPublicAddress(IPAddress address)
     {
