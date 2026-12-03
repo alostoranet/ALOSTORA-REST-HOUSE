@@ -43,6 +43,7 @@ public sealed class IptvRelayService : IHostedService
     private readonly ConcurrentDictionary<string, RelaySession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, RelaySession> _leases = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly object _settingsLock = new();
     private readonly CancellationTokenSource _cleanupCancellation = new();
     private Task? _cleanupTask;
 
@@ -71,7 +72,7 @@ public sealed class IptvRelayService : IHostedService
             throw new ArgumentOutOfRangeException(nameof(idleStopSeconds), "مهلة الإيقاف يجب أن تكون بين 0 و300 ثانية.");
 
         var updated = new IptvRelaySettings(maximumConcurrentChannels, idleStopSeconds);
-        lock (_settingsPath)
+        lock (_settingsLock)
         {
             var temp = _settingsPath + ".tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
