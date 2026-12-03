@@ -84,6 +84,26 @@ public sealed class IptvChannelServiceTests : IDisposable
     }
 
     [Fact]
+    public void RelaySettingsPersistAcrossServiceRestart()
+    {
+        var settingsPath = Path.Combine(_root, "iptv-settings.json");
+        var relay = new IptvRelayService(_service, null, Path.Combine(_root, "streams"), settingsPath: settingsPath);
+        relay.UpdateSettings(4, 25);
+
+        var restarted = new IptvRelayService(_service, null, Path.Combine(_root, "streams"), settingsPath: settingsPath);
+
+        Assert.Equal(new IptvRelaySettings(4, 25), restarted.GetSettings());
+    }
+
+    [Fact]
+    public void RelaySettingsRejectOutOfRangeValues()
+    {
+        var relay = new IptvRelayService(_service, null, Path.Combine(_root, "streams"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => relay.UpdateSettings(0, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => relay.UpdateSettings(2, 301));
+    }
+
+    [Fact]
     public void ImportStoresChannelsSeparatelyAndCanKeepThemUnpublished()
     {
         const string playlist = "#EXTM3U\n#EXTINF:-1 group-title=\"رياضة\",قناة الرياضة\nhttps://stream.example/sport/index.m3u8\n";
