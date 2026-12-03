@@ -280,6 +280,7 @@ public partial class MainWindow : Window
 
     private sealed record IptvChannelAdmin(string Id, string Name, string SourceUrl, string? LogoUrl, string? Category, bool IsEnabled, bool IsPublished, string SourceType, DateTime CreatedUtc, DateTime UpdatedUtc);
     private sealed record IptvImportAdminResult(int Imported, IptvChannelAdmin[] Channels);
+    private sealed record IptvRelayStatusAdmin(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
 
     private async System.Threading.Tasks.Task LoadIptvChannelsAsync()
     {
@@ -288,7 +289,10 @@ public partial class MainWindow : Window
             var channels = await _http.GetFromJsonAsync<IptvChannelAdmin[]>("/api/admin/iptv/channels")
                 ?? Array.Empty<IptvChannelAdmin>();
             IptvChannelsGrid.ItemsSource = channels;
-            IptvChannelsStatusText.Text = $"عدد القنوات المسجلة: {channels.Length}. اختر قناة لتعديل بياناتها.";
+            var relayStatus = await _http.GetFromJsonAsync<IptvRelayStatusAdmin>("/api/admin/iptv/status");
+            IptvChannelsStatusText.Text = relayStatus is null
+                ? $"عدد القنوات المسجلة: {channels.Length}. اختر قناة لتعديل بياناتها."
+                : $"عدد القنوات المسجلة: {channels.Length} | القنوات التي تسحب الآن: {relayStatus.ActiveChannels}/{relayStatus.MaximumConcurrentChannels} | المشاهدون: {relayStatus.Viewers} | إيقاف بعد خلو القناة: {relayStatus.IdleStopSeconds} ثوانٍ.";
         }
         catch (Exception ex)
         {
