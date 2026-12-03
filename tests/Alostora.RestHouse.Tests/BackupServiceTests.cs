@@ -41,7 +41,7 @@ public sealed class BackupServiceTests : IDisposable
     public void BackupIncludesIptvChannelConfiguration()
     {
         CreateDatabase();
-        const string channels = "[{\\"id\\":\\"channel-1\\",\\"name\\":\\"قناة اختبار\\",\\"sourceUrl\\":\\"https://provider.example/live.m3u8\\"}]";
+        const string channels = """[{"id":"channel-1","name":"قناة اختبار","sourceUrl":"https://provider.example/live.m3u8"}]""";
         File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), channels);
 
         BackupService.CreateArchive(DatabasePath, PostersPath, ArchivePath);
@@ -56,7 +56,7 @@ public sealed class BackupServiceTests : IDisposable
     public void RestoreRestoresIptvChannelConfiguration()
     {
         CreateDatabase();
-        const string original = "[{\\"id\\":\\"channel-1\\",\\"sourceUrl\\":\\"https://provider.example/live.m3u8\\"}]";
+        const string original = """[{"id":"channel-1","sourceUrl":"https://provider.example/live.m3u8"}]""";
         File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), original);
         BackupService.CreateArchive(DatabasePath, PostersPath, ArchivePath);
         File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), "[]");
