@@ -74,7 +74,9 @@ public sealed class IptvChannelService
                 .Where(x => x.IsEnabled && x.IsPublished)
                 .OrderBy(x => x.Category)
                 .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(x => new IptvChannelPublicDto(x.Id, x.Name, x.LogoUrl, x.Category))
+                .Select(x => new IptvChannelPublicDto(x.Id, x.Name,
+                    string.IsNullOrWhiteSpace(x.LogoUrl) ? null : "/api/iptv/logos/" + Uri.EscapeDataString(x.Id),
+                    x.Category))
                 .ToArray();
         }
     }
