@@ -181,7 +181,6 @@ public sealed class IptvRelayService : IHostedService
                     }
 
                     var isTransportStream = mediaType.Contains("mp2t", StringComparison.OrdinalIgnoreCase) ||
-                        path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) ||
                         (read >= 377 && buffer[0] == 0x47 && buffer[188] == 0x47 && buffer[376] == 0x47);
                     if (isTransportStream)
                         return new(true, "نجح الاتصال وتم التعرف على مصدر MPEG-TS.", "MPEG-TS");
