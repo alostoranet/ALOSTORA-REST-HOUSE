@@ -93,6 +93,8 @@ public partial class App : Application
    var iptvRelay = new IptvRelayService(iptvChannels, settings.FfmpegPath, Path.Combine(root, "IptvStreams"),
     maximumConcurrentChannels: 2, idleStopSeconds: 10, settingsPath: Path.Combine(root, "iptv-settings.json"));
    builder.Services.AddSingleton(iptvChannels);
+   var iptvLogos = new IptvLogoService(iptvChannels, root);
+   builder.Services.AddSingleton(iptvLogos);
    builder.Services.AddSingleton(iptvRelay);
    builder.Services.AddHostedService(provider => provider.GetRequiredService<IptvRelayService>());
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
@@ -350,6 +352,13 @@ public partial class App : Application
 
    // Customer IPTV APIs expose only published metadata and local relay URLs.
    _server.MapGet("/api/iptv/channels",(IptvChannelService iptv)=>Results.Ok(iptv.ListPublished()));
+   _server.MapGet("/api/iptv/logos/{channelId}",async (HttpContext c,string channelId,IptvLogoService logos)=>
+   {
+    var logo=await logos.GetLogoAsync(channelId,c.RequestAborted);
+    if(logo is null)return Results.NotFound();
+    c.Response.Headers.CacheControl="no-store";
+    return Results.File(logo.Path,logo.ContentType);
+   });
    _server.MapPost("/api/iptv/sessions",async (HttpContext c,IptvStartSessionRequest request,IptvRelayService relay)=>
    {
     var result=await relay.StartChannelAsync(request.ChannelId,c.RequestAborted);
