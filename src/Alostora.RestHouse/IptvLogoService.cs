@@ -31,7 +31,7 @@ public sealed class IptvLogoService
     public async Task<IptvLogoFile?> GetLogoAsync(string channelId, CancellationToken cancellationToken)
     {
         var channel = _channels.Get(channelId);
-        if (channel is null || string.IsNullOrWhiteSpace(channel.LogoUrl) ||
+        if (channel is null || !channel.IsEnabled || !channel.IsPublished || string.IsNullOrWhiteSpace(channel.LogoUrl) ||
             !Uri.TryCreate(channel.LogoUrl, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo))
             return null;
