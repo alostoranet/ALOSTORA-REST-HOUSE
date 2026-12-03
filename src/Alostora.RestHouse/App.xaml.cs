@@ -88,7 +88,7 @@ public partial class App : Application
    builder.Services.AddSingleton(new RestHouseProfileService(root));
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
-   builder.Services.AddSingleton(new LiveStreamSettingsService(root));
+   builder.Services.AddSingleton(new LiveStreamSettingsService(root));\n   builder.Services.AddSingleton(new IptvChannelService(root));
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
    _server=builder.Build();
@@ -340,6 +340,36 @@ public partial class App : Application
     var updated=current with{LogoPath="/posters/"+fileName};
     try{profile.Save(updated);return Results.Ok(new{logoPath=updated.LogoPath});}
     catch{try{File.Delete(Path.Combine(posters,fileName));}catch{}throw;}
+   });
+
+   // IPTV channel administration is isolated from the existing single live-stream setting.
+   _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv)=>
+    IsAdmin(c)?Results.Ok(iptv.ListAdmin()):Results.NotFound());
+   _server.MapPost("/api/admin/iptv/channels",(HttpContext c,SaveIptvChannelRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(new{saved=true,channel=iptv.Save(request)});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ بيانات قناة IPTV.",statusCode:500);}
+   });
+   _server.MapPut("/api/admin/iptv/channels/{id}",(HttpContext c,string id,SaveIptvChannelRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(new{saved=true,channel=iptv.Save(request with{Id=id})});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ بيانات قناة IPTV.",statusCode:500);}
+   });
+   _server.MapDelete("/api/admin/iptv/channels/{id}",(HttpContext c,string id,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    return iptv.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound(new{error="القناة غير موجودة."});
+   });
+   _server.MapPost("/api/admin/iptv/channels/import",(HttpContext c,IptvImportRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(iptv.ImportM3u(request.Content,request.Publish));}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ القنوات المستوردة.",statusCode:500);}
    });
 
    _server.MapGet("/api/live-stream",(LiveStreamSettingsService live)=>Results.Ok(new{url=live.Load()}));
