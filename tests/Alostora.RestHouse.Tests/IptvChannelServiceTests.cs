@@ -42,7 +42,7 @@ public sealed class IptvChannelServiceTests : IDisposable
         _service.Save(new SaveIptvChannelRequest(null, "قناة تجريبية", "https://provider.example/live.m3u8",
             null, "عام", true, true));
 
-        var published = Assert.Single(_service.ListPublished("http://192.168.1.10:8097"));
+        var published = Assert.Single(_service.ListPublished());
 
         Assert.Equal("قناة تجريبية", published.Name);
         Assert.DoesNotContain("provider.example", System.Text.Json.JsonSerializer.Serialize(published));
@@ -53,7 +53,7 @@ public sealed class IptvChannelServiceTests : IDisposable
     {
         _service.Save(new SaveIptvChannelRequest(null, "مخفية", "https://provider.example/a", null, null, true, false));
         _service.Save(new SaveIptvChannelRequest(null, "معطلة", "https://provider.example/b", null, null, false, true));
-        Assert.Empty(_service.ListPublished("http://localhost:8097"));
+        Assert.Empty(_service.ListPublished());
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class IptvChannelServiceTests : IDisposable
 
         Assert.Equal(1, imported.Imported);
         Assert.Single(_service.ListAdmin());
-        Assert.Empty(_service.ListPublished("http://localhost:8097"));
+        Assert.Empty(_service.ListPublished());
         Assert.True(File.Exists(Path.Combine(_root, "iptv-channels.json")));
     }
 
