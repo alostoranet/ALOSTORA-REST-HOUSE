@@ -88,7 +88,8 @@ public partial class App : Application
    builder.Services.AddSingleton(new RestHouseProfileService(root));
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
-   builder.Services.AddSingleton(new LiveStreamSettingsService(root));\n   builder.Services.AddSingleton(new IptvChannelService(root));
+   builder.Services.AddSingleton(new LiveStreamSettingsService(root));
+   builder.Services.AddSingleton(new IptvChannelService(root));
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
    _server=builder.Build();
