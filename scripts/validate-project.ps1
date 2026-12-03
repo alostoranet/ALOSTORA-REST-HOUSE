@@ -49,12 +49,29 @@ $requiredRoutes = @(
     '/api/admin/missing-episodes',
     '/api/library',
     '/api/announcement',
-    '/api/admin/announcement'
+    '/api/admin/announcement',
+    '/api/iptv/channels',
+    '/api/iptv/sessions',
+    '/api/iptv/stream/',
+    '/api/admin/iptv/channels',
+    '/api/admin/iptv/status'
 )
 foreach ($route in $requiredRoutes) {
     if (-not $app.Contains($route)) { throw ("Missing API route: " + $route) }
 }
 Write-Host ("PASS: all {0} required management API routes are present." -f $requiredRoutes.Count)
+
+# The existing customer live-navigation button must expose IPTV channels through local endpoints only.
+if ($html -notmatch 'id="liveNav"' -or
+    $html -notmatch 'id="iptvChannelList"' -or
+    $html -notmatch "fetch\('/api/iptv/channels'\)" -or
+    $html -notmatch "fetch\('/api/iptv/sessions'" -or
+    $html -notmatch "Hls\.isSupported\(\)" -or
+    $html -notmatch 'id="liveView"') {
+    throw "The existing customer live view is not wired to the local IPTV session APIs."
+}
+Write-Host "PASS: the existing live view loads published IPTV channels and starts local playback sessions."
+
 # The customer announcement is editable in the Windows admin panel and has a reduced-motion fallback.
 if ($xaml -notmatch 'Header="📢 الإعلانات"' -or
     $xaml -notmatch 'AnnouncementMessageBox' -or
