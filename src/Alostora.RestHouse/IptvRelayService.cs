@@ -278,11 +278,9 @@ public sealed class IptvRelayService : IHostedService
         if (session is null || !await WaitForPlaylistAsync(session, TimeSpan.FromSeconds(18), cancellationToken))
         {
             await ReleaseLeaseAsync(leaseId);
-            var detail = session is not null && !string.IsNullOrWhiteSpace(session.LastError)
-                ? " تفاصيل FFmpeg: " + session.LastError
-                : "";
+            // Do not return FFmpeg stderr here: it may contain a provider URL or access token.
             return new(false, null, channel.Id, channel.Name, null,
-                "لم يبدأ المصدر بإنتاج مقاطع HLS خلال المهلة المحددة." + detail);
+                "لم يبدأ المصدر بإنتاج مقاطع HLS خلال المهلة المحددة. راجع الرابط وتوافق صيغة البث من لوحة الإدارة.");
         }
 
         return new(true, leaseId, channel.Id, channel.Name,
