@@ -66,7 +66,7 @@ public sealed class IptvChannelService
             return ReadAll().FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
     }
 
-    public IReadOnlyList<IptvChannelPublicDto> ListPublished(string localBaseUrl)
+    public IReadOnlyList<IptvChannelPublicDto> ListPublished()
     {
         lock (_sync)
         {
@@ -74,8 +74,7 @@ public sealed class IptvChannelService
                 .Where(x => x.IsEnabled && x.IsPublished)
                 .OrderBy(x => x.Category)
                 .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(x => new IptvChannelPublicDto(x.Id, x.Name, x.LogoUrl, x.Category,
-                    localBaseUrl.TrimEnd('/') + "/api/iptv/play/" + Uri.EscapeDataString(x.Id)))
+                .Select(x => new IptvChannelPublicDto(x.Id, x.Name, x.LogoUrl, x.Category))
                 .ToArray();
         }
     }
