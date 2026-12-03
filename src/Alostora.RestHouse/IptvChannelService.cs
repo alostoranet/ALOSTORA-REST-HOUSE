@@ -32,7 +32,7 @@ public sealed record SaveIptvChannelRequest(
     bool IsEnabled,
     bool IsPublished);
 
-public sealed record IptvImportResult(int Imported, IReadOnlyList<IptvChannel> Channels);
+public sealed record IptvImportRequest(string Content, bool Publish = false);\npublic sealed record IptvImportResult(int Imported, IReadOnlyList<IptvChannel> Channels);
 
 /// <summary>
 /// Stores IPTV channel definitions separately from the media-library database.
