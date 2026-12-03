@@ -281,6 +281,7 @@ public partial class MainWindow : Window
     private sealed record IptvChannelAdmin(string Id, string Name, string SourceUrl, string? LogoUrl, string? Category, bool IsEnabled, bool IsPublished, string SourceType, DateTime CreatedUtc, DateTime UpdatedUtc, int ViewerCount, bool IsRunning);
     private sealed record IptvImportAdminResult(int Imported, IptvChannelAdmin[] Channels);
     private sealed record IptvRelayStatusAdmin(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
+    private sealed record IptvSourceTestAdmin(bool Success, string Message, string? DetectedType);
 
     private async System.Threading.Tasks.Task LoadIptvChannelsAsync()
     {
@@ -361,6 +362,36 @@ public partial class MainWindow : Window
         IptvEnabledCheckBox.IsChecked = true;
         IptvPublishCheckBox.IsChecked = false;
         IptvChannelsStatusText.Text = "أدخل بيانات قناة جديدة.";
+    }
+
+    private async void TestIptvSource_Click(object sender, RoutedEventArgs e)
+    {
+        var source = IptvSourceUrlBox.Text.Trim();
+        if (source.Length == 0)
+        {
+            IptvChannelsStatusText.Text = "أدخل رابط المصدر أولاً لاختباره.";
+            return;
+        }
+
+        try
+        {
+            IptvChannelsStatusText.Text = "جارٍ اختبار مصدر القناة...";
+            var response = await _http.PostAsJsonAsync("/api/admin/iptv/test", new { sourceUrl = source });
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر اختبار المصدر: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            var result = await response.Content.ReadFromJsonAsync<IptvSourceTestAdmin>();
+            IptvChannelsStatusText.Text = result is null
+                ? "لم يصل رد صالح من اختبار المصدر."
+                : (result.Success ? "نجح الاختبار: " : "فشل الاختبار: ") + result.Message +
+                  (string.IsNullOrWhiteSpace(result.DetectedType) ? "" : " النوع: " + result.DetectedType);
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر اختبار المصدر: " + ex.Message;
+        }
     }
 
     private async void SaveIptvChannel_Click(object sender, RoutedEventArgs e)
