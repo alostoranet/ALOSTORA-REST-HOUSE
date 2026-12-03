@@ -18,6 +18,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Bundle the local HLS browser player
+        shell: pwsh
+        run: |
+          $playerRoot = Join-Path $env:RUNNER_TEMP "alostora-hls-player"
+          npm install --prefix $playerRoot --no-save hls.js@1.7.4
+          $vendor = "src/Alostora.RestHouse/wwwroot/vendor"
+          New-Item -ItemType Directory -Force $vendor | Out-Null
+          Copy-Item (Join-Path $playerRoot "node_modules/hls.js/dist/hls.min.js") (Join-Path $vendor "hls.min.js") -Force
+          Copy-Item (Join-Path $playerRoot "node_modules/hls.js/LICENSE") (Join-Path $vendor "HLSJS-LICENSE.txt") -Force
+          if (-not (Test-Path (Join-Path $vendor "hls.min.js"))) { throw "The local HLS player bundle was not created." }
+
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v6
         with:
