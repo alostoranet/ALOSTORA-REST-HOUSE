@@ -376,8 +376,13 @@ public partial class App : Application
    });
 
    // IPTV channel administration is isolated from the existing single live-stream setting.
-   _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv)=>
-    IsAdmin(c)?Results.Ok(iptv.ListAdmin()):Results.NotFound());
+   _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv,IptvRelayService relay)=>
+    IsAdmin(c)?Results.Ok(iptv.ListAdmin().Select(channel=>new
+    {
+     channel.Id,channel.Name,channel.SourceUrl,channel.LogoUrl,channel.Category,channel.IsEnabled,channel.IsPublished,
+     channel.SourceType,channel.CreatedUtc,channel.UpdatedUtc,
+     ViewerCount=relay.GetViewerCount(channel.Id),IsRunning=relay.IsChannelRunning(channel.Id)
+    })):Results.NotFound());
    _server.MapPost("/api/admin/iptv/channels",(HttpContext c,SaveIptvChannelRequest request,IptvChannelService iptv)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
