@@ -77,6 +77,16 @@ if ($xaml -notmatch 'Header="📢 الإعلانات"' -or
 Write-Host "PASS: announcement controls/API, RTL start position, restart-on-enable behavior, and reduced-motion fallback are wired."
 
 
+# The customer IPTV player must be bundled locally; viewers must not fetch player code from a public CDN.
+$iptvPlayerPath = Join-Path $root "src/Alostora.RestHouse/wwwroot/vendor/hls.min.js"
+if (-not (Test-Path $iptvPlayerPath) -or $html -notmatch 'src="/vendor/hls\.min\.js"' -or
+    -not (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/vendor/HLSJS-LICENSE.txt"))) {
+    throw "The pinned local HLS player bundle or its license file is missing."
+}
+node --check $iptvPlayerPath
+if ($LASTEXITCODE -ne 0) { throw "The local HLS player bundle failed JavaScript syntax validation." }
+Write-Host "PASS: IPTV playback uses a locally bundled HLS.js player and includes its license."
+
 # Parse each inline viewer script with Node.js to catch syntax errors before packaging.
 $scripts = [regex]::Matches($html, '(?is)<script\b[^>]*>(.*?)</script>')
 if ($scripts.Count -eq 0) { throw "No inline viewer scripts were found." }
