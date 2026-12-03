@@ -89,7 +89,12 @@ public partial class App : Application
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new LiveStreamSettingsService(root));
-   builder.Services.AddSingleton(new IptvChannelService(root));
+   var iptvChannels = new IptvChannelService(root);
+   var iptvRelay = new IptvRelayService(iptvChannels, settings.FfmpegPath, Path.Combine(root, "IptvStreams"),
+    maximumConcurrentChannels: 2, idleStopSeconds: 10);
+   builder.Services.AddSingleton(iptvChannels);
+   builder.Services.AddSingleton(iptvRelay);
+   builder.Services.AddHostedService(provider => provider.GetRequiredService<IptvRelayService>());
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
    _server=builder.Build();
@@ -342,6 +347,26 @@ public partial class App : Application
     try{profile.Save(updated);return Results.Ok(new{logoPath=updated.LogoPath});}
     catch{try{File.Delete(Path.Combine(posters,fileName));}catch{}throw;}
    });
+
+   // Customer IPTV APIs expose only published metadata and local relay URLs.
+   _server.MapGet("/api/iptv/channels",(IptvChannelService iptv)=>Results.Ok(iptv.ListPublished()));
+   _server.MapPost("/api/iptv/sessions",async (HttpContext c,IptvStartSessionRequest request,IptvRelayService relay)=>
+   {
+    var result=await relay.StartChannelAsync(request.ChannelId,c.RequestAborted);
+    return Results.Json(result,statusCode:result.Started?200:503);
+   });
+   _server.MapPost("/api/iptv/sessions/{leaseId}/heartbeat",(string leaseId,IptvRelayService relay)=>
+    relay.Heartbeat(leaseId)?Results.Ok(new{active=true}):Results.NotFound());
+   _server.MapDelete("/api/iptv/sessions/{leaseId}",async (string leaseId,IptvRelayService relay)=>
+    await relay.ReleaseLeaseAsync(leaseId)?Results.Ok(new{released=true}):Results.NotFound());
+   _server.MapGet("/api/iptv/stream/{channelId}/{fileName}",(HttpContext c,string channelId,string fileName,IptvRelayService relay)=>
+   {
+    if(!relay.TryGetStreamFile(channelId,fileName,out var path,out var contentType))return Results.NotFound();
+    c.Response.Headers.CacheControl="no-store";
+    return Results.File(path,contentType,enableRangeProcessing:false);
+   });
+   _server.MapGet("/api/admin/iptv/status",(HttpContext c,IptvRelayService relay)=>
+    IsAdmin(c)?Results.Ok(relay.GetStatus()):Results.NotFound());
 
    // IPTV channel administration is isolated from the existing single live-stream setting.
    _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv)=>
