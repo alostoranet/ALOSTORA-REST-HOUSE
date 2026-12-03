@@ -374,6 +374,12 @@ public partial class App : Application
     c.Response.Headers.CacheControl="no-store";
     return Results.File(path,contentType,enableRangeProcessing:false);
    });
+   _server.MapPost("/api/admin/iptv/test",async (HttpContext c,IptvSourceTestRequest request,IptvRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    var result=await relay.TestSourceAsync(request.SourceUrl,c.RequestAborted);
+    return Results.Ok(result);
+   });
    _server.MapGet("/api/admin/iptv/status",(HttpContext c,IptvRelayService relay)=>
     IsAdmin(c)?Results.Ok(relay.GetStatus()):Results.NotFound());
    _server.MapPut("/api/admin/iptv/settings",(HttpContext c,IptvRelaySettingsRequest request,IptvRelayService relay)=>
