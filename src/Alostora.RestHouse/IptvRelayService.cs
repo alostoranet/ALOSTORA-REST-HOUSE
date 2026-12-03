@@ -308,8 +308,11 @@ public sealed class IptvRelayService : IHostedService
         return start;
     }
 
-    private static string? ResolveFfmpeg()
+    private string? ResolveFfmpeg()
     {
+        if (!string.IsNullOrWhiteSpace(_configuredFfmpeg) && File.Exists(_configuredFfmpeg))
+            return Path.GetFullPath(_configuredFfmpeg);
+
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ALOSTORA_FFMPEG_PATH")))
         {
             var configured = Environment.GetEnvironmentVariable("ALOSTORA_FFMPEG_PATH");
