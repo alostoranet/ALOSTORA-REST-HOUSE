@@ -248,7 +248,7 @@
 <DataGridTextColumn Header="رابط المصدر" Binding="{Binding SourceUrl}" Width="2*"/>
 </DataGrid.Columns></DataGrid>
 <TextBlock x:Name="IptvChannelsStatusText" Text="لم يتم تحميل القنوات بعد." Foreground="#526174" TextWrapping="Wrap" Margin="0,12,0,0"/>
-<Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0"><TextBlock Text="مهم: هذه المرحلة تضيف إدارة القنوات واستيراد M3U فقط. تشغيل القنوات عبر وسيط محلي ومشاركة جلسة واحدة بين العملاء سيأتي في المرحلة التالية، لذلك لن تظهر القنوات للعملاء قبل اكتمال محرك البث المحلي." Foreground="#80551A" TextWrapping="Wrap"/></Border>
+<Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0"><TextBlock Text="يتم تشغيل القناة عبر FFmpeg بنمط نسخ المسارات دون إعادة ترميز، وتشارك أجهزة العملاء جلسة سحب محلية واحدة للقناة نفسها. يلزم ضبط FFmpeg ومصدر HTTP/HTTPS عام ومصرّح بإعادة توزيعه داخل شبكتك. لا يدعم البرنامج تجاوز DRM أو أنظمة الحماية." Foreground="#80551A" TextWrapping="Wrap"/></Border>
 </StackPanel></ScrollViewer></TabItem>
 <TabItem Header="⚙️ إعدادات الاستراحة"><TabControl Margin="0" Background="White"><TabItem Header="🏠 الهوية والإعداد الأولي"><Border Background="White" CornerRadius="10" Padding="14">
 <StackPanel>
