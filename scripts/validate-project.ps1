@@ -49,12 +49,32 @@ $requiredRoutes = @(
     '/api/admin/missing-episodes',
     '/api/library',
     '/api/announcement',
-    '/api/admin/announcement'
+    '/api/admin/announcement',
+    '/api/iptv/channels',
+    '/api/iptv/logos/',
+    '/api/iptv/sessions',
+    '/api/iptv/stream/',
+    '/api/admin/iptv/channels',
+    '/api/admin/iptv/test',
+    '/api/admin/iptv/status',
+    '/api/admin/iptv/settings'
 )
 foreach ($route in $requiredRoutes) {
     if (-not $app.Contains($route)) { throw ("Missing API route: " + $route) }
 }
 Write-Host ("PASS: all {0} required management API routes are present." -f $requiredRoutes.Count)
+
+# The existing customer live-navigation button must expose IPTV channels through local endpoints only.
+if ($html -notmatch 'id="liveNav"' -or
+    $html -notmatch 'id="iptvChannelList"' -or
+    $html -notmatch "fetch\('/api/iptv/channels'\)" -or
+    $html -notmatch "fetch\('/api/iptv/sessions'" -or
+    $html -notmatch "Hls\.isSupported\(\)" -or
+    $html -notmatch 'id="liveView"') {
+    throw "The existing customer live view is not wired to the local IPTV session APIs."
+}
+Write-Host "PASS: the existing live view loads published IPTV channels and starts local playback sessions."
+
 # The customer announcement is editable in the Windows admin panel and has a reduced-motion fallback.
 if ($xaml -notmatch 'Header="📢 الإعلانات"' -or
     $xaml -notmatch 'AnnouncementMessageBox' -or
@@ -76,6 +96,16 @@ if ($xaml -notmatch 'Header="📢 الإعلانات"' -or
 }
 Write-Host "PASS: announcement controls/API, RTL start position, restart-on-enable behavior, and reduced-motion fallback are wired."
 
+
+# The customer IPTV player must be bundled locally; viewers must not fetch player code from a public CDN.
+$iptvPlayerPath = Join-Path $root "src/Alostora.RestHouse/wwwroot/vendor/hls.min.js"
+if (-not (Test-Path $iptvPlayerPath) -or $html -notmatch 'src="/vendor/hls\.min\.js"' -or
+    -not (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/vendor/HLSJS-LICENSE.txt"))) {
+    throw "The pinned local HLS player bundle or its license file is missing."
+}
+node --check $iptvPlayerPath
+if ($LASTEXITCODE -ne 0) { throw "The local HLS player bundle failed JavaScript syntax validation." }
+Write-Host "PASS: IPTV playback uses a locally bundled HLS.js player and includes its license."
 
 # Parse each inline viewer script with Node.js to catch syntax errors before packaging.
 $scripts = [regex]::Matches($html, '(?is)<script\b[^>]*>(.*?)</script>')

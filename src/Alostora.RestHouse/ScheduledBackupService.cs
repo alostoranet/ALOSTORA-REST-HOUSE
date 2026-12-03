@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Alostora.RestHouse;
 
 /// <summary>
-/// Creates a daily database-and-posters archive at 02:00 local time.
+/// Creates a daily database, posters, and local configuration archive at 02:00 local time.
 /// Video files are intentionally excluded; keep the media library separately backed up.
 /// </summary>
 public sealed class ScheduledBackupService : BackgroundService

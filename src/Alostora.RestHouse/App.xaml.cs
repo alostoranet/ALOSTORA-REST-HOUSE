@@ -89,6 +89,14 @@ public partial class App : Application
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new LiveStreamSettingsService(root));
+   var iptvChannels = new IptvChannelService(root);
+   var iptvRelay = new IptvRelayService(iptvChannels, settings.FfmpegPath, Path.Combine(root, "IptvStreams"),
+    maximumConcurrentChannels: 2, idleStopSeconds: 10, settingsPath: Path.Combine(root, "iptv-settings.json"));
+   builder.Services.AddSingleton(iptvChannels);
+   var iptvLogos = new IptvLogoService(iptvChannels, Path.Combine(posters, "iptv"));
+   builder.Services.AddSingleton(iptvLogos);
+   builder.Services.AddSingleton(iptvRelay);
+   builder.Services.AddHostedService(provider => provider.GetRequiredService<IptvRelayService>());
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
    _server=builder.Build();
@@ -340,6 +348,81 @@ public partial class App : Application
     var updated=current with{LogoPath="/posters/"+fileName};
     try{profile.Save(updated);return Results.Ok(new{logoPath=updated.LogoPath});}
     catch{try{File.Delete(Path.Combine(posters,fileName));}catch{}throw;}
+   });
+
+   // Customer IPTV APIs expose only published metadata and local relay URLs.
+   _server.MapGet("/api/iptv/channels",(IptvChannelService iptv)=>Results.Ok(iptv.ListPublished()));
+   _server.MapGet("/api/iptv/logos/{channelId}",async (HttpContext c,string channelId,IptvLogoService logos)=>
+   {
+    var logo=await logos.GetLogoAsync(channelId,c.RequestAborted);
+    if(logo is null)return Results.NotFound();
+    c.Response.Headers.CacheControl="no-store";
+    return Results.File(logo.Path,logo.ContentType);
+   });
+   _server.MapPost("/api/iptv/sessions",async (HttpContext c,IptvStartSessionRequest request,IptvRelayService relay)=>
+   {
+    var result=await relay.StartChannelAsync(request.ChannelId,c.RequestAborted);
+    return Results.Json(result,statusCode:result.Started?200:503);
+   });
+   _server.MapPost("/api/iptv/sessions/{leaseId}/heartbeat",(string leaseId,IptvRelayService relay)=>
+    relay.Heartbeat(leaseId)?Results.Ok(new{active=true}):Results.NotFound());
+   _server.MapDelete("/api/iptv/sessions/{leaseId}",async (string leaseId,IptvRelayService relay)=>
+    await relay.ReleaseLeaseAsync(leaseId)?Results.Ok(new{released=true}):Results.NotFound());
+   _server.MapGet("/api/iptv/stream/{channelId}/{fileName}",(HttpContext c,string channelId,string fileName,IptvRelayService relay)=>
+   {
+    if(!relay.TryGetStreamFile(channelId,fileName,out var path,out var contentType))return Results.NotFound();
+    c.Response.Headers.CacheControl="no-store";
+    return Results.File(path,contentType,enableRangeProcessing:false);
+   });
+   _server.MapPost("/api/admin/iptv/test",async (HttpContext c,IptvSourceTestRequest request,IptvRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    var result=await relay.TestSourceAsync(request.SourceUrl,c.RequestAborted);
+    return Results.Ok(result);
+   });
+   _server.MapGet("/api/admin/iptv/status",(HttpContext c,IptvRelayService relay)=>
+    IsAdmin(c)?Results.Ok(relay.GetStatus()):Results.NotFound());
+   _server.MapPut("/api/admin/iptv/settings",(HttpContext c,IptvRelaySettingsRequest request,IptvRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(relay.UpdateSettings(request.MaximumConcurrentChannels,request.IdleStopSeconds));}
+    catch(ArgumentOutOfRangeException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ إعدادات IPTV.",statusCode:500);}
+   });
+
+   // IPTV channel administration is isolated from the existing single live-stream setting.
+   _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv,IptvRelayService relay)=>
+    IsAdmin(c)?Results.Ok(iptv.ListAdmin().Select(channel=>new
+    {
+     channel.Id,channel.Name,channel.SourceUrl,channel.LogoUrl,channel.Category,channel.IsEnabled,channel.IsPublished,
+     channel.SourceType,channel.CreatedUtc,channel.UpdatedUtc,
+     ViewerCount=relay.GetViewerCount(channel.Id),IsRunning=relay.IsChannelRunning(channel.Id)
+    })):Results.NotFound());
+   _server.MapPost("/api/admin/iptv/channels",(HttpContext c,SaveIptvChannelRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(new{saved=true,channel=iptv.Save(request)});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ بيانات قناة IPTV.",statusCode:500);}
+   });
+   _server.MapPut("/api/admin/iptv/channels/{id}",(HttpContext c,string id,SaveIptvChannelRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(new{saved=true,channel=iptv.Save(request with{Id=id})});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ بيانات قناة IPTV.",statusCode:500);}
+   });
+   _server.MapDelete("/api/admin/iptv/channels/{id}",(HttpContext c,string id,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    return iptv.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound(new{error="القناة غير موجودة."});
+   });
+   _server.MapPost("/api/admin/iptv/channels/import",(HttpContext c,IptvImportRequest request,IptvChannelService iptv)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(iptv.ImportM3u(request.Content,request.Publish));}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ القنوات المستوردة.",statusCode:500);}
    });
 
    _server.MapGet("/api/live-stream",(LiveStreamSettingsService live)=>Results.Ok(new{url=live.Load()}));

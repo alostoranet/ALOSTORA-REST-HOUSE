@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<AdminVideo> _videos = new();
     private ICollectionView? _videosView;
     private string? _selectedVideoFolderPath;
+    private string? _selectedIptvChannelId;
     private readonly ObservableCollection<EpisodeCandidate> _episodeCandidates = new();
     private CategoryAdmin[] _categories = Array.Empty<CategoryAdmin>();
     private bool _suppressCustomerMessagePopup;
@@ -59,7 +60,7 @@ public partial class MainWindow : Window
         _videosView.Filter = FilterVideosByFolder;
         VideosGrid.ItemsSource = _videosView;
         EpisodeCandidatesGrid.ItemsSource = _episodeCandidates;
-        Loaded += async (_, _) => { await LoadBrandProfileAsync(); await LoadAnnouncementAsync(); await LoadLiveStreamInitialAsync(); await LoadCategoriesAsync(); await LoadVideosAsync(); await LoadSeriesAsync(); await LoadMissingEpisodesAsync(); await LoadCustomerMessagesAsync(); await LoadCustomerAdsAsync(); await CheckMediaToolsAsync(); await RefreshMultiMediaLibraryAsync(); };
+        Loaded += async (_, _) => { await LoadBrandProfileAsync(); await LoadAnnouncementAsync(); await LoadLiveStreamInitialAsync(); await LoadIptvChannelsAsync(); await LoadCategoriesAsync(); await LoadVideosAsync(); await LoadSeriesAsync(); await LoadMissingEpisodesAsync(); await LoadCustomerMessagesAsync(); await LoadCustomerAdsAsync(); await CheckMediaToolsAsync(); await RefreshMultiMediaLibraryAsync(); };
         _messageRefreshTimer.Tick += async (_, _) => await LoadCustomerMessagesAsync();
         _messageRefreshTimer.Start();
         Closed += (_, _) => _messageRefreshTimer.Stop();
@@ -274,6 +275,233 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "تعذر إضافة ملفات الفيديو: " + ex.Message;
+        }
+    }
+
+    private sealed record IptvChannelAdmin(string Id, string Name, string SourceUrl, string? LogoUrl, string? Category, bool IsEnabled, bool IsPublished, string SourceType, DateTime CreatedUtc, DateTime UpdatedUtc, int ViewerCount, bool IsRunning);
+    private sealed record IptvImportAdminResult(int Imported, IptvChannelAdmin[] Channels);
+    private sealed record IptvRelayStatusAdmin(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
+    private sealed record IptvSourceTestAdmin(bool Success, string Message, string? DetectedType);
+
+    private async System.Threading.Tasks.Task LoadIptvChannelsAsync()
+    {
+        try
+        {
+            var channels = await _http.GetFromJsonAsync<IptvChannelAdmin[]>("/api/admin/iptv/channels")
+                ?? Array.Empty<IptvChannelAdmin>();
+            IptvChannelsGrid.ItemsSource = channels;
+            var relayStatus = await _http.GetFromJsonAsync<IptvRelayStatusAdmin>("/api/admin/iptv/status");
+            if (relayStatus is not null)
+            {
+                IptvMaxChannelsBox.Text = relayStatus.MaximumConcurrentChannels.ToString();
+                IptvIdleStopSecondsBox.Text = relayStatus.IdleStopSeconds.ToString();
+            }
+            IptvChannelsStatusText.Text = relayStatus is null
+                ? $"عدد القنوات المسجلة: {channels.Length}. اختر قناة لتعديل بياناتها."
+                : $"عدد القنوات المسجلة: {channels.Length} | القنوات التي تسحب الآن: {relayStatus.ActiveChannels}/{relayStatus.MaximumConcurrentChannels} | المشاهدون: {relayStatus.Viewers} | إيقاف بعد خلو القناة: {relayStatus.IdleStopSeconds} ثوانٍ.";
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر تحميل قنوات IPTV: " + ex.Message;
+        }
+    }
+
+    private async void RefreshIptvChannels_Click(object sender, RoutedEventArgs e) => await LoadIptvChannelsAsync();
+
+    private async void SaveIptvSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(IptvMaxChannelsBox.Text.Trim(), out var maximumChannels) ||
+            !int.TryParse(IptvIdleStopSecondsBox.Text.Trim(), out var idleSeconds))
+        {
+            IptvChannelsStatusText.Text = "أدخل أرقاماً صحيحة لعدد القنوات ومهلة الإيقاف.";
+            return;
+        }
+
+        try
+        {
+            var response = await _http.PutAsJsonAsync("/api/admin/iptv/settings", new
+            {
+                maximumConcurrentChannels = maximumChannels,
+                idleStopSeconds = idleSeconds
+            });
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر حفظ إعدادات البث: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            IptvChannelsStatusText.Text = "تم حفظ إعدادات البث المحلي.";
+            await LoadIptvChannelsAsync();
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر حفظ إعدادات البث: " + ex.Message;
+        }
+    }
+
+    private void IptvChannelsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IptvChannelsGrid.SelectedItem is not IptvChannelAdmin channel) return;
+        _selectedIptvChannelId = channel.Id;
+        IptvChannelNameBox.Text = channel.Name;
+        IptvSourceUrlBox.Text = channel.SourceUrl;
+        IptvLogoUrlBox.Text = channel.LogoUrl ?? "";
+        IptvCategoryBox.Text = channel.Category ?? "";
+        IptvEnabledCheckBox.IsChecked = channel.IsEnabled;
+        IptvPublishCheckBox.IsChecked = channel.IsPublished;
+        IptvChannelsStatusText.Text = $"تم تحديد القناة: {channel.Name}. عدّل البيانات ثم اضغط حفظ القناة.";
+    }
+
+    private void ClearIptvChannel_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedIptvChannelId = null;
+        IptvChannelsGrid.SelectedItem = null;
+        IptvChannelNameBox.Clear();
+        IptvSourceUrlBox.Clear();
+        IptvLogoUrlBox.Clear();
+        IptvCategoryBox.Clear();
+        IptvEnabledCheckBox.IsChecked = true;
+        IptvPublishCheckBox.IsChecked = false;
+        IptvChannelsStatusText.Text = "أدخل بيانات قناة جديدة.";
+    }
+
+    private async void TestIptvSource_Click(object sender, RoutedEventArgs e)
+    {
+        var source = IptvSourceUrlBox.Text.Trim();
+        if (source.Length == 0)
+        {
+            IptvChannelsStatusText.Text = "أدخل رابط المصدر أولاً لاختباره.";
+            return;
+        }
+
+        try
+        {
+            IptvChannelsStatusText.Text = "جارٍ اختبار مصدر القناة...";
+            var response = await _http.PostAsJsonAsync("/api/admin/iptv/test", new { sourceUrl = source });
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر اختبار المصدر: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            var result = await response.Content.ReadFromJsonAsync<IptvSourceTestAdmin>();
+            IptvChannelsStatusText.Text = result is null
+                ? "لم يصل رد صالح من اختبار المصدر."
+                : (result.Success ? "نجح الاختبار: " : "فشل الاختبار: ") + result.Message +
+                  (string.IsNullOrWhiteSpace(result.DetectedType) ? "" : " النوع: " + result.DetectedType);
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر اختبار المصدر: " + ex.Message;
+        }
+    }
+
+    private async void SaveIptvChannel_Click(object sender, RoutedEventArgs e)
+    {
+        var name = IptvChannelNameBox.Text.Trim();
+        var source = IptvSourceUrlBox.Text.Trim();
+        if (name.Length == 0 || source.Length == 0)
+        {
+            IptvChannelsStatusText.Text = "أدخل اسم القناة ورابط المصدر أولاً.";
+            return;
+        }
+
+        var request = new
+        {
+            id = _selectedIptvChannelId,
+            name,
+            sourceUrl = source,
+            logoUrl = IptvLogoUrlBox.Text.Trim(),
+            category = IptvCategoryBox.Text.Trim(),
+            isEnabled = IptvEnabledCheckBox.IsChecked == true,
+            isPublished = IptvPublishCheckBox.IsChecked == true
+        };
+
+        try
+        {
+            IptvChannelsStatusText.Text = "جارٍ حفظ بيانات القناة...";
+            using var response = _selectedIptvChannelId is null
+                ? await _http.PostAsJsonAsync("/api/admin/iptv/channels", request)
+                : await _http.PutAsJsonAsync("/api/admin/iptv/channels/" + Uri.EscapeDataString(_selectedIptvChannelId), request);
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر حفظ القناة: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            IptvChannelsStatusText.Text = "تم حفظ بيانات القناة.";
+            await LoadIptvChannelsAsync();
+            ClearIptvChannel_Click(sender, e);
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر حفظ القناة: " + ex.Message;
+        }
+    }
+
+    private async void ImportIptvPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "اختيار قائمة قنوات IPTV",
+            Filter = "قوائم M3U (*.m3u;*.m3u8)|*.m3u;*.m3u8|ملفات نصية (*.txt)|*.txt|كل الملفات (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var file = new FileInfo(dialog.FileName);
+            if (file.Length <= 0 || file.Length > IptvChannelService.MaximumPlaylistCharacters)
+            {
+                IptvChannelsStatusText.Text = "حجم القائمة يجب أن يكون أكبر من صفر وألا يتجاوز 5 ميجابايت.";
+                return;
+            }
+
+            IptvChannelsStatusText.Text = "جارٍ قراءة قائمة القنوات...";
+            var content = await File.ReadAllTextAsync(dialog.FileName);
+            using var response = await _http.PostAsJsonAsync("/api/admin/iptv/channels/import", new
+            {
+                content,
+                publish = IptvPublishCheckBox.IsChecked == true
+            });
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر استيراد القائمة: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            var result = await response.Content.ReadFromJsonAsync<IptvImportAdminResult>();
+            await LoadIptvChannelsAsync();
+            IptvChannelsStatusText.Text = $"تم استيراد {result?.Imported ?? 0} قناة. القنوات المستوردة {(IptvPublishCheckBox.IsChecked == true ? "منشورة" : "غير منشورة")} حتى تراجعها.";
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر استيراد قائمة M3U: " + ex.Message;
+        }
+    }
+
+    private async void DeleteIptvChannel_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedIptvChannelId))
+        {
+            IptvChannelsStatusText.Text = "حدد قناة من القائمة أولاً.";
+            return;
+        }
+        if (MessageBox.Show("هل تريد حذف القناة المحددة من إعدادات IPTV؟", "تأكيد حذف القناة",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            using var response = await _http.DeleteAsync("/api/admin/iptv/channels/" + Uri.EscapeDataString(_selectedIptvChannelId));
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر حذف القناة: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            ClearIptvChannel_Click(sender, e);
+            await LoadIptvChannelsAsync();
+            IptvChannelsStatusText.Text = "تم حذف القناة من إعدادات IPTV.";
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر حذف القناة: " + ex.Message;
         }
     }
 
