@@ -21,8 +21,7 @@ public sealed record IptvChannelPublicDto(
     string Id,
     string Name,
     string? LogoUrl,
-    string? Category,
-    string PlaybackUrl);
+    string? Category);
 
 public sealed record SaveIptvChannelRequest(
     string? Id,
@@ -59,6 +58,12 @@ public sealed class IptvChannelService
     {
         lock (_sync)
             return ReadAll().OrderBy(x => x.Category).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    public IptvChannel? Get(string id)
+    {
+        lock (_sync)
+            return ReadAll().FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
     }
 
     public IReadOnlyList<IptvChannelPublicDto> ListPublished(string localBaseUrl)
