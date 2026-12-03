@@ -55,6 +55,7 @@ $requiredRoutes = @(
     '/api/iptv/sessions',
     '/api/iptv/stream/',
     '/api/admin/iptv/channels',
+    '/api/admin/iptv/test',
     '/api/admin/iptv/status',
     '/api/admin/iptv/settings'
 )
