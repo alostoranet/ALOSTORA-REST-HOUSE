@@ -499,7 +499,7 @@ public sealed class IptvRelayService : IHostedService
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
             var toStop = new List<RelaySession>();
             var now = DateTime.UtcNow;
             var idleStopDelay = TimeSpan.FromSeconds(Volatile.Read(ref _idleStopSeconds));
