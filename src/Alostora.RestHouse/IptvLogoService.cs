@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -16,6 +17,7 @@ public sealed class IptvLogoService
     private readonly IptvChannelService _channels;
     private readonly string _cacheRoot;
     private readonly HttpClient _http;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _logoLocks = new(StringComparer.Ordinal);
 
     public IptvLogoService(IptvChannelService channels, string cacheDirectory)
     {
@@ -41,48 +43,54 @@ public sealed class IptvLogoService
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(channel.LogoUrl))).ToLowerInvariant()[..16];
         var cachedPath = Path.Combine(_cacheRoot, channel.Id + "-" + key + ".img");
-        if (File.Exists(cachedPath))
-        {
-            var cachedBytes = await File.ReadAllBytesAsync(cachedPath, cancellationToken);
-            var cachedType = DetectImageType(cachedBytes);
-            if (cachedType is not null) return new IptvLogoFile(cachedPath, cachedType);
-            try { File.Delete(cachedPath); } catch { }
-        }
-
+        var logoLock = _logoLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await logoLock.WaitAsync(cancellationToken);
         try
         {
-            using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > MaximumLogoBytes)
-                return null;
-
-            var mediaType = response.Content.Headers.ContentType?.MediaType;
-            if (mediaType is null || !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var memory = new MemoryStream();
-            var buffer = new byte[16 * 1024];
-            while (true)
+            if (File.Exists(cachedPath))
             {
-                var read = await stream.ReadAsync(buffer, cancellationToken);
-                if (read == 0) break;
-                if (memory.Length + read > MaximumLogoBytes) return null;
-                memory.Write(buffer, 0, read);
+                var cachedBytes = await File.ReadAllBytesAsync(cachedPath, cancellationToken);
+                var cachedType = DetectImageType(cachedBytes);
+                if (cachedType is not null) return new IptvLogoFile(cachedPath, cachedType);
+                try { File.Delete(cachedPath); } catch { }
             }
 
-            var bytes = memory.ToArray();
-            var detectedType = DetectImageType(bytes);
-            if (detectedType is null) return null;
+            try
+            {
+                using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > MaximumLogoBytes)
+                    return null;
 
-            var tempPath = cachedPath + ".tmp";
-            await File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
-            File.Move(tempPath, cachedPath, overwrite: true);
-            return new IptvLogoFile(cachedPath, detectedType);
+                var mediaType = response.Content.Headers.ContentType?.MediaType;
+                if (mediaType is null || !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                using var memory = new MemoryStream();
+                var buffer = new byte[16 * 1024];
+                while (true)
+                {
+                    var read = await stream.ReadAsync(buffer, cancellationToken);
+                    if (read == 0) break;
+                    if (memory.Length + read > MaximumLogoBytes) return null;
+                    memory.Write(buffer, 0, read);
+                }
+
+                var bytes = memory.ToArray();
+                var detectedType = DetectImageType(bytes);
+                if (detectedType is null) return null;
+
+                var tempPath = cachedPath + ".tmp";
+                await File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
+                File.Move(tempPath, cachedPath, overwrite: true);
+                return new IptvLogoFile(cachedPath, detectedType);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        finally { logoLock.Release(); }
     }
 
     private static async Task<bool> IsPublicHostAsync(Uri uri, CancellationToken cancellationToken)
