@@ -17,10 +17,10 @@ public sealed class IptvLogoService
     private readonly string _cacheRoot;
     private readonly HttpClient _http;
 
-    public IptvLogoService(IptvChannelService channels, string root)
+    public IptvLogoService(IptvChannelService channels, string cacheDirectory)
     {
         _channels = channels;
-        _cacheRoot = Path.Combine(root, "IptvLogos");
+        _cacheRoot = Path.GetFullPath(cacheDirectory);
         Directory.CreateDirectory(_cacheRoot);
         _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
