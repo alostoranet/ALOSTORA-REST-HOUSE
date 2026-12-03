@@ -290,6 +290,11 @@ public partial class MainWindow : Window
                 ?? Array.Empty<IptvChannelAdmin>();
             IptvChannelsGrid.ItemsSource = channels;
             var relayStatus = await _http.GetFromJsonAsync<IptvRelayStatusAdmin>("/api/admin/iptv/status");
+            if (relayStatus is not null)
+            {
+                IptvMaxChannelsBox.Text = relayStatus.MaximumConcurrentChannels.ToString();
+                IptvIdleStopSecondsBox.Text = relayStatus.IdleStopSeconds.ToString();
+            }
             IptvChannelsStatusText.Text = relayStatus is null
                 ? $"عدد القنوات المسجلة: {channels.Length}. اختر قناة لتعديل بياناتها."
                 : $"عدد القنوات المسجلة: {channels.Length} | القنوات التي تسحب الآن: {relayStatus.ActiveChannels}/{relayStatus.MaximumConcurrentChannels} | المشاهدون: {relayStatus.Viewers} | إيقاف بعد خلو القناة: {relayStatus.IdleStopSeconds} ثوانٍ.";
@@ -301,6 +306,36 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshIptvChannels_Click(object sender, RoutedEventArgs e) => await LoadIptvChannelsAsync();
+
+    private async void SaveIptvSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(IptvMaxChannelsBox.Text.Trim(), out var maximumChannels) ||
+            !int.TryParse(IptvIdleStopSecondsBox.Text.Trim(), out var idleSeconds))
+        {
+            IptvChannelsStatusText.Text = "أدخل أرقاماً صحيحة لعدد القنوات ومهلة الإيقاف.";
+            return;
+        }
+
+        try
+        {
+            var response = await _http.PutAsJsonAsync("/api/admin/iptv/settings", new
+            {
+                maximumConcurrentChannels = maximumChannels,
+                idleStopSeconds = idleSeconds
+            });
+            if (!response.IsSuccessStatusCode)
+            {
+                IptvChannelsStatusText.Text = "تعذر حفظ إعدادات البث: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            IptvChannelsStatusText.Text = "تم حفظ إعدادات البث المحلي.";
+            await LoadIptvChannelsAsync();
+        }
+        catch (Exception ex)
+        {
+            IptvChannelsStatusText.Text = "تعذر حفظ إعدادات البث: " + ex.Message;
+        }
+    }
 
     private void IptvChannelsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
