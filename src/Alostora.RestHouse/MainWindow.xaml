@@ -254,6 +254,8 @@
 <DataGridTextColumn Header="المصدر" Binding="{Binding SourceType}" Width="70"/>
 <DataGridCheckBoxColumn Header="مفعّلة" Binding="{Binding IsEnabled}" Width="65"/>
 <DataGridCheckBoxColumn Header="منشورة" Binding="{Binding IsPublished}" Width="65"/>
+<DataGridTextColumn Header="الحالة" Binding="{Binding IsRunning, Converter={StaticResource BooleanToVisibilityConverter}}" Width="75"/>
+<DataGridTextColumn Header="المشاهدون" Binding="{Binding ViewerCount}" Width="75"/>
 <DataGridTextColumn Header="رابط المصدر" Binding="{Binding SourceUrl}" Width="2*"/>
 </DataGrid.Columns></DataGrid>
 <TextBlock x:Name="IptvChannelsStatusText" Text="لم يتم تحميل القنوات بعد." Foreground="#526174" TextWrapping="Wrap" Margin="0,12,0,0"/>
