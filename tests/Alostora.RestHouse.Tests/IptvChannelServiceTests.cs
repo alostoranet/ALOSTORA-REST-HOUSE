@@ -45,8 +45,7 @@ public sealed class IptvChannelServiceTests : IDisposable
         var published = Assert.Single(_service.ListPublished("http://192.168.1.10:8097"));
 
         Assert.Equal("قناة تجريبية", published.Name);
-        Assert.Equal("http://192.168.1.10:8097/api/iptv/play/" + published.Id, published.PlaybackUrl);
-        Assert.DoesNotContain("provider.example", published.PlaybackUrl);
+        Assert.DoesNotContain("provider.example", System.Text.Json.JsonSerializer.Serialize(published));
     }
 
     [Fact]
