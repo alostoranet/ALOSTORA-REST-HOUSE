@@ -231,6 +231,15 @@
 <CheckBox x:Name="IptvEnabledCheckBox" Content="القناة مفعّلة" IsChecked="True" Margin="0,0,18,0" VerticalAlignment="Center"/>
 <CheckBox x:Name="IptvPublishCheckBox" Content="نشر القناة للعملاء" IsChecked="False" VerticalAlignment="Center"/>
 </WrapPanel>
+<Border Background="#10243A" CornerRadius="9" Padding="10" Margin="0,0,0,10">
+<StackPanel>
+<TextBlock Text="إعدادات البث المحلي" FontWeight="Bold" Foreground="White" Margin="0,0,0,8"/>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+<StackPanel Grid.Column="0" Margin="0,0,8,0"><TextBlock Text="أقصى قنوات متزامنة (1–20)" Foreground="#D8E3F0"/><TextBox x:Name="IptvMaxChannelsBox" Text="2" Padding="8" Margin="0,4,0,0"/></StackPanel>
+<StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="مهلة الإيقاف بعد آخر مشاهد (0–300 ثانية)" Foreground="#D8E3F0"/><TextBox x:Name="IptvIdleStopSecondsBox" Text="10" Padding="8" Margin="0,4,0,0"/></StackPanel>
+</Grid>
+<Button Content="حفظ إعدادات البث" Click="SaveIptvSettings_Click" Padding="12,7" Margin="0,9,0,0" HorizontalAlignment="Left"/>
+</StackPanel></Border>
 <WrapPanel Margin="0,0,0,10">
 <Button Content="حفظ القناة" Click="SaveIptvChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#C93640" Foreground="White" FontWeight="Bold"/>
 <Button Content="استيراد قائمة M3U" Click="ImportIptvPlaylist_Click" Padding="14,8" Margin="0,0,6,6"/>
