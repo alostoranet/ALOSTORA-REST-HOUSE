@@ -93,7 +93,7 @@ public partial class App : Application
    var iptvRelay = new IptvRelayService(iptvChannels, settings.FfmpegPath, Path.Combine(root, "IptvStreams"),
     maximumConcurrentChannels: 2, idleStopSeconds: 10, settingsPath: Path.Combine(root, "iptv-settings.json"));
    builder.Services.AddSingleton(iptvChannels);
-   var iptvLogos = new IptvLogoService(iptvChannels, root);
+   var iptvLogos = new IptvLogoService(iptvChannels, Path.Combine(posters, "iptv"));
    builder.Services.AddSingleton(iptvLogos);
    builder.Services.AddSingleton(iptvRelay);
    builder.Services.AddHostedService(provider => provider.GetRequiredService<IptvRelayService>());
