@@ -91,7 +91,7 @@ public partial class App : Application
    builder.Services.AddSingleton(new LiveStreamSettingsService(root));
    var iptvChannels = new IptvChannelService(root);
    var iptvRelay = new IptvRelayService(iptvChannels, settings.FfmpegPath, Path.Combine(root, "IptvStreams"),
-    maximumConcurrentChannels: 2, idleStopSeconds: 10);
+    maximumConcurrentChannels: 2, idleStopSeconds: 10, settingsPath: Path.Combine(root, "iptv-settings.json"));
    builder.Services.AddSingleton(iptvChannels);
    builder.Services.AddSingleton(iptvRelay);
    builder.Services.AddHostedService(provider => provider.GetRequiredService<IptvRelayService>());
@@ -367,6 +367,13 @@ public partial class App : Application
    });
    _server.MapGet("/api/admin/iptv/status",(HttpContext c,IptvRelayService relay)=>
     IsAdmin(c)?Results.Ok(relay.GetStatus()):Results.NotFound());
+   _server.MapPut("/api/admin/iptv/settings",(HttpContext c,IptvRelaySettingsRequest request,IptvRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(relay.UpdateSettings(request.MaximumConcurrentChannels,request.IdleStopSeconds));}
+    catch(ArgumentOutOfRangeException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ إعدادات IPTV.",statusCode:500);}
+   });
 
    // IPTV channel administration is isolated from the existing single live-stream setting.
    _server.MapGet("/api/admin/iptv/channels",(HttpContext c,IptvChannelService iptv)=>
