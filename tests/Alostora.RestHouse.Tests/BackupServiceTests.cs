@@ -38,6 +38,35 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void BackupIncludesIptvChannelConfiguration()
+    {
+        CreateDatabase();
+        const string channels = "[{\\"id\\":\\"channel-1\\",\\"name\\":\\"قناة اختبار\\",\\"sourceUrl\\":\\"https://provider.example/live.m3u8\\"}]";
+        File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), channels);
+
+        BackupService.CreateArchive(DatabasePath, PostersPath, ArchivePath);
+
+        using var archive = ZipFile.OpenRead(ArchivePath);
+        var entry = Assert.IsType<ZipArchiveEntry>(archive.GetEntry("iptv-channels.json"));
+        using var reader = new StreamReader(entry.Open());
+        Assert.Equal(channels, reader.ReadToEnd());
+    }
+
+    [Fact]
+    public void RestoreRestoresIptvChannelConfiguration()
+    {
+        CreateDatabase();
+        const string original = "[{\\"id\\":\\"channel-1\\",\\"sourceUrl\\":\\"https://provider.example/live.m3u8\\"}]";
+        File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), original);
+        BackupService.CreateArchive(DatabasePath, PostersPath, ArchivePath);
+        File.WriteAllText(Path.Combine(_root, "iptv-channels.json"), "[]");
+
+        BackupService.RestoreArchive(DatabasePath, PostersPath, ArchivePath, _root);
+
+        Assert.Equal(original, File.ReadAllText(Path.Combine(_root, "iptv-channels.json")));
+    }
+
+    [Fact]
     public void RestoreRestoresAnnouncementFromBackup()
     {
         CreateDatabase();
