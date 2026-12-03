@@ -118,7 +118,7 @@ public sealed class IptvRelayService : IHostedService
                     return new(false, null, channel.Id, channel.Name, null,
                         $"وصل البرنامج إلى الحد الأقصى للقنوات المتزامنة ({_maximumConcurrentChannels}).");
 
-                var outputDirectory = Path.Combine(_streamRoot, channel.Id);
+                var outputDirectory = Path.Combine(_streamRoot, channel.Id, Guid.NewGuid().ToString("N"));
                 try
                 {
                     if (Directory.Exists(outputDirectory))
