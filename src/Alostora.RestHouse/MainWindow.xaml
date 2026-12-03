@@ -241,6 +241,7 @@
 <Button Content="حفظ إعدادات البث" Click="SaveIptvSettings_Click" Padding="12,7" Margin="0,9,0,0" HorizontalAlignment="Left"/>
 </StackPanel></Border>
 <WrapPanel Margin="0,0,0,10">
+<Button Content="اختبار الرابط" Click="TestIptvSource_Click" Padding="14,8" Margin="0,0,6,6"/>
 <Button Content="حفظ القناة" Click="SaveIptvChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#C93640" Foreground="White" FontWeight="Bold"/>
 <Button Content="استيراد قائمة M3U" Click="ImportIptvPlaylist_Click" Padding="14,8" Margin="0,0,6,6"/>
 <Button Content="قناة جديدة / مسح الحقول" Click="ClearIptvChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
