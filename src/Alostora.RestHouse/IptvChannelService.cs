@@ -32,7 +32,8 @@ public sealed record SaveIptvChannelRequest(
     bool IsEnabled,
     bool IsPublished);
 
-public sealed record IptvImportRequest(string Content, bool Publish = false);\npublic sealed record IptvImportResult(int Imported, IReadOnlyList<IptvChannel> Channels);
+public sealed record IptvImportRequest(string Content, bool Publish = false);
+public sealed record IptvImportResult(int Imported, IReadOnlyList<IptvChannel> Channels);
 
 /// <summary>
 /// Stores IPTV channel definitions separately from the media-library database.
@@ -167,7 +168,7 @@ public sealed class IptvChannelService
 
             if (line.StartsWith('#')) continue;
             if (Uri.TryCreate(line, UriKind.Absolute, out var uri) &&
-                uri.Scheme is "http" or "https" && !string.IsNullOrWhiteSpace(uri.Host))
+                (uri.Scheme is "http" or "https") && !string.IsNullOrWhiteSpace(uri.Host))
             {
                 var name = string.IsNullOrWhiteSpace(pendingName) ? uri.Host : pendingName.Trim();
                 result.Add(new ParsedIptvEntry(
