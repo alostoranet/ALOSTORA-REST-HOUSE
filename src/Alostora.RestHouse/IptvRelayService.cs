@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
@@ -15,6 +16,8 @@ public sealed record IptvStartSessionResponse(bool Started, string? LeaseId, str
 public sealed record IptvRelayStatus(int ActiveChannels, int Viewers, int MaximumConcurrentChannels, int IdleStopSeconds);
 public sealed record IptvRelaySettings(int MaximumConcurrentChannels, int IdleStopSeconds);
 public sealed record IptvRelaySettingsRequest(int MaximumConcurrentChannels, int IdleStopSeconds);
+public sealed record IptvSourceTestRequest(string SourceUrl);
+public sealed record IptvSourceTestResult(bool Success, string Message, string? DetectedType);
 
 /// <summary>
 /// Pulls each published IPTV channel once and shares its local HLS output with LAN viewers.
@@ -44,6 +47,10 @@ public sealed class IptvRelayService : IHostedService
     private readonly ConcurrentDictionary<string, RelaySession> _leases = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _settingsLock = new();
+    private readonly HttpClient _sourceTestHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(10)
+    };
     private readonly CancellationTokenSource _cleanupCancellation = new();
     private Task? _cleanupTask;
 
@@ -119,6 +126,76 @@ public sealed class IptvRelayService : IHostedService
 
         foreach (var session in sessions)
             await StopSessionAsync(session);
+    }
+
+    public async Task<IptvSourceTestResult> TestSourceAsync(string sourceUrl, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(sourceUrl, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo))
+            return new(false, "الرابط يجب أن يكون HTTP أو HTTPS صالحاً دون بيانات دخول مضمّنة.", null);
+
+        for (var redirect = 0; redirect <= 3; redirect++)
+        {
+            if (!await IsSafePublicSourceAsync(uri.AbsoluteUri, cancellationToken))
+                return new(false, "تم رفض عنوان المصدر لأنه ليس عنواناً عاماً آمناً.", null);
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.Range = new RangeHeaderValue(0, 4095);
+            HttpResponseMessage response;
+            try { response = await _sourceTestHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                return new(false, "تعذر الاتصال بمصدر القناة: " + ex.Message, null);
+            }
+
+            using (response)
+            {
+                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is not null)
+                {
+                    if (redirect == 3) return new(false, "تجاوز المصدر الحد المسموح لإعادة التوجيه.", null);
+                    if (!Uri.TryCreate(uri, response.Headers.Location, out var nextUri))
+                        return new(false, "أعاد المصدر رابط تحويل غير صالح.", null);
+                    uri = nextUri;
+                    continue;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                    return new(false, $"أعاد المصدر حالة HTTP {(int)response.StatusCode}.", null);
+
+                try
+                {
+                    await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                    var buffer = new byte[4096];
+                    var read = await stream.ReadAsync(buffer.AsMemory(), cancellationToken);
+                    var prefix = System.Text.Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF', '\r', '\n', ' ', '\t');
+                    var mediaType = response.Content.Headers.ContentType?.MediaType ?? "";
+                    var path = uri.AbsolutePath;
+
+                    if (prefix.StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase) ||
+                        path.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) ||
+                        mediaType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!prefix.StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase))
+                            return new(false, "الرابط يشير إلى قائمة HLS لكن محتواها لا يبدأ بترويسة #EXTM3U.", "HLS");
+                        return new(true, "نجح الاتصال وتم التعرف على قائمة HLS/M3U8.", "HLS/M3U8");
+                    }
+
+                    var isTransportStream = mediaType.Contains("mp2t", StringComparison.OrdinalIgnoreCase) ||
+                        path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) ||
+                        (read >= 377 && buffer[0] == 0x47 && buffer[188] == 0x47 && buffer[376] == 0x47);
+                    if (isTransportStream)
+                        return new(true, "نجح الاتصال وتم التعرف على مصدر MPEG-TS.", "MPEG-TS");
+
+                    return new(false, "المصدر متاح، لكن لم يتم التعرف عليه كقائمة HLS/M3U8 أو MPEG-TS.", mediaType);
+                }
+                catch (Exception ex) when (ex is IOException or TaskCanceledException)
+                {
+                    return new(false, "تعذر قراءة بيانات المصدر: " + ex.Message, null);
+                }
+            }
+        }
+
+        return new(false, "تعذر التحقق من المصدر.", null);
     }
 
     public async Task<IptvStartSessionResponse> StartChannelAsync(string channelId, CancellationToken cancellationToken)
