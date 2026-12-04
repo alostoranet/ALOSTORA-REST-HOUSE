@@ -691,10 +691,27 @@ if ($app -notmatch 'ListenAnyIP\(8098\)' -or
     $relay -notmatch 'ResolveFfmpeg' -or
     $relay -notmatch 'ProbeCodecsAsync' -or
     $liveSettings -notmatch 'TryValidateUrl' -or
-    $app -match 'streamUrl=.*Url') {
-    throw "Local live relay routes, FFmpeg integration, or source URL privacy are incomplete."
+    $app -match 'streamUrl=.*Url' -or
+    $xaml -notmatch 'Header="📡 البث المباشر"' -or
+    $xaml -notmatch 'LiveChannelsGrid' -or
+    $xaml -notmatch 'Click="TestLiveChannel_Click"' -or
+    $code -notmatch 'private async void TestLiveChannel_Click' -or
+    $code -notmatch 'private async void SaveLiveChannel_Click' -or
+    $html -notmatch 'id="localLiveNav"' -or
+    $html -notmatch 'id="localLivePlayer"' -or
+    $html -notmatch 'new Hls\(' -or
+    $html -notmatch 'vendor/hls\.min\.js' -or
+    -not (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/vendor/hls.min.js"))) {
+    throw "Local live relay routes, channel management, browser HLS player, or source URL privacy are incomplete."
 }
-Write-Host "PASS: local live relay uses port 8098, shares a channel relay, and hides source URLs from viewers."
+$workflowPath = Join-Path $root ".github/workflows/build.yml"
+$workflow = Get-Content $workflowPath -Raw
+if ($workflow -notmatch 'npm pack hls\.js@1\.7\.4' -or
+    $workflow -notmatch 'ffmpeg-release-essentials\.zip\.sha256' -or
+    $workflow -notmatch 'Bundle FFmpeg and FFprobe') {
+    throw "The Windows installer must vendor the pinned HLS.js player and checksum-verified FFmpeg/FFprobe binaries."
+}
+Write-Host "PASS: local live TV includes the independent relay, channel manager, local HLS.js player, and bundled FFmpeg tools."
 # Series cover selection must preview immediately, after upload/lookup, and when an existing series is selected.
 if ($xaml -notmatch 'x:Name="SeriesPosterPreview"' -or
     $code -notmatch 'UpdateSeriesPosterPreview\(s\.PosterPath\)' -or
