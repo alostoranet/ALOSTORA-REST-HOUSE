@@ -676,17 +676,25 @@ if ($xaml -notmatch 'CustomerLiveBroadcastUrlBox' -or
     $html -notmatch 'liveBroadcastNav\.href=validLiveUrl\?liveUrl') {
     throw "The optional external live URL setting is not fully wired from admin to customer page."
 }
-# Do not add an in-app live server, stream routes, player page, or HLS playback assets.
-if ($app -match 'MapGet\("/live"' -or
-    $app -match 'Map(Get|Post)\("/api/live' -or
-    $xaml -match 'CopyLiveAddress_Click|LiveUrlText' -or
-    $code -match 'CopyLiveAddress_Click|LiveUrlText' -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/live.html")) -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/hls.min.js")) -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/HLSJS-LICENSE.txt"))) {
-    throw "In-app live streaming routes, player controls, or HLS assets must not be included."
+# Local live relay is an independent LAN listener; source URLs stay server-side and the customer receives only a local HLS URL.
+$relayPath = Join-Path $root "src/Alostora.RestHouse/LiveRelayService.cs"
+$liveSettingsPath = Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs"
+$relay = Get-Content $relayPath -Raw
+$liveSettings = Get-Content $liveSettingsPath -Raw
+if ($app -notmatch 'ListenAnyIP\(8098\)' -or
+    $app -notmatch 'MapGet\("/live/\{id\}/index\.m3u8"' -or
+    $app -notmatch 'MapGet\("/live/\{id\}/\{fileName\}"' -or
+    $app -notmatch 'MapGet\("/api/live-channels"' -or
+    $app -notmatch 'MapPost\("/api/admin/live-channels/test"' -or
+    $app -notmatch 'MapPost\("/api/admin/live-channels"' -or
+    $relay -notmatch 'GetPlaylistAsync' -or
+    $relay -notmatch 'ResolveFfmpeg' -or
+    $relay -notmatch 'ProbeCodecsAsync' -or
+    $liveSettings -notmatch 'TryValidateUrl' -or
+    $app -match 'streamUrl=.*Url') {
+    throw "Local live relay routes, FFmpeg integration, or source URL privacy are incomplete."
 }
-Write-Host "PASS: external live URL only; no in-app live server, player, or HLS assets."
+Write-Host "PASS: local live relay uses port 8098, shares a channel relay, and hides source URLs from viewers."
 # Series cover selection must preview immediately, after upload/lookup, and when an existing series is selected.
 if ($xaml -notmatch 'x:Name="SeriesPosterPreview"' -or
     $code -notmatch 'UpdateSeriesPosterPreview\(s\.PosterPath\)' -or
