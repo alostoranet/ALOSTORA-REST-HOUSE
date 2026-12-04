@@ -520,7 +520,7 @@ async function playLiveChannel(channel){
  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
  const hint=document.querySelector('#livePlaybackHint');
  hint.textContent='جارٍ تجهيز البث داخل المتصفح...';
- if(!channel.url||!/^https?:\\/\\//i.test(channel.url)){hint.textContent='رابط القناة غير صالح. يجب أن يبدأ بـ http:// أو https://';return;}
+ if(!channel.url||!/^https?:\/\//i.test(channel.url)){hint.textContent='رابط القناة غير صالح. يجب أن يبدأ بـ http:// أو https://';return;}
  video.hidden=false;
  video.onerror=()=>{hint.textContent='تعذر تشغيل البث. تحقق من رابط القائمة وملفات المقاطع وترويسات CORS وترميز الفيديو والصوت.';};
  if(/\\.m3u8(?:$|[?#])/i.test(channel.url)){
