@@ -38,3 +38,9 @@ Name: "{autodesktop}\ALOSTORA REST HOUSE"; Filename: "{app}\Alostora.RestHouse.e
 
 [Run]
 Filename: "{app}\Alostora.RestHouse.exe"; Description: "تشغيل ALOSTORA REST HOUSE الآن"; Flags: postinstall nowait skipifsilent unchecked
+
+[Run]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=ALOSTORA-REST-HOUSE-LiveTV dir=in action=allow protocol=TCP localport=8098 profile=private remoteip=localsubnet"; Flags: runhidden
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=ALOSTORA-REST-HOUSE-LiveTV"; Flags: runhidden
