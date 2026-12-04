@@ -71,10 +71,11 @@ public sealed class LiveRelayService : BackgroundService
                 }
 
                 var playlist = Path.Combine(state.DirectoryPath, "index.m3u8");
-                var segmentPattern = Path.Combine(state.DirectoryPath, "segment_%06d.ts");
+                var segmentPattern = "segment_%06d.ts";
                 var start = new ProcessStartInfo
                 {
                     FileName = tools.FfmpegPath,
+                    WorkingDirectory = state.DirectoryPath,
                     UseShellExecute = false,
                     RedirectStandardError = true,
                     RedirectStandardOutput = true,
