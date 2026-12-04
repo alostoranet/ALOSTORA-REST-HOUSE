@@ -636,7 +636,7 @@ public partial class App : Application
      return Results.File(path,"application/vnd.apple.mpegurl");
     }
     catch(FileNotFoundException){return Results.NotFound();}
-    catch(OperationCanceledException) when(c.RequestAborted.IsCancellationRequested){return Results.Empty;}
+    catch(OperationCanceledException) when(c.RequestAborted.IsCancellationRequested){return Results.StatusCode(499);}
     catch(Exception ex){return Results.Problem(ex.Message,statusCode:503);}
    });
    _server.MapGet("/live-relay/{channelId}/{fileName}",(HttpContext c,string channelId,string fileName,LiveRelayService relay)=>
