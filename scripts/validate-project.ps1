@@ -597,6 +597,8 @@ if (-not (Test-Path $liveTestsPath) -or
     $app -notmatch 'class LiveChannelService' -or
     $app -notmatch '/api/live-channels' -or
     $app -notmatch '/api/admin/live-channels' -or
+    $app -notmatch '/api/admin/live-channels/import' -or
+    $app -notmatch 'ImportM3u' -or
     $app -notmatch '/live-relay/\{channelId\}/index\.m3u8' -or
     $app -notmatch 'new LiveRelayService' -or
     $app -notmatch 'Select\(x=>new\{id=x\.Id,name=x\.Name,category=x\.Category,logoUrl=x\.LogoUrl\}\)' -or
@@ -604,9 +606,11 @@ if (-not (Test-Path $liveTestsPath) -or
     $relay -notmatch 'ProcessStartInfo' -or
     $relay -notmatch 'hls_list_size' -or
     $relay -notmatch 'StopChannelAsync' -or
-    $relay -notmatch 'TimeSpan.FromSeconds\(75\)' -or
+    $relay -notmatch 'TimeSpan.FromSeconds\(10\)' -or
     $xaml -notmatch 'Header="📡 البث المباشر"' -or
     $xaml -notmatch 'LiveChannelsGrid' -or
+    $xaml -notmatch 'ImportM3uPlaylist_Click' -or
+    $code -notmatch 'ImportM3uPlaylist_Click' -or
     $xaml -notmatch 'يعيد توزيعه كبث HLS محلي' -or
     $code -notmatch 'SaveLiveChannel_Click' -or
     $code -notmatch 'DeleteLiveChannel_Click' -or
