@@ -1243,20 +1243,20 @@ async function playLiveChannel(channel){
  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
  document.querySelector('#liveStreamMessage').textContent='القسم: '+(channel.category||'عام');
  video.hidden=false;
- const isHls=/\.m3u8(?:$|[?#])/i.test(channel.url);
- if(isHls && !video.canPlayType('application/vnd.apple.mpegurl')){
+ const relayUrl='/live-relay/'+encodeURIComponent(channel.id)+'/index.m3u8';
+ if(!video.canPlayType('application/vnd.apple.mpegurl')){
   try{
    const Hls=await loadHlsLibrary();
-   if(!Hls.isSupported())throw new Error('هذا المتصفح لا يدعم تشغيل HLS.');
+   if(!Hls.isSupported())throw new Error('هذا المتصفح لا يدعم تشغيل البث المحلي HLS.');
    liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
-   liveHlsInstance.loadSource(channel.url);liveHlsInstance.attachMedia(video);
-   liveHlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)hint.textContent='تعذر تشغيل القناة. تحقق من رابط البث أو توافق المصدر مع المتصفح.';});
-   hint.textContent='جارٍ تجهيز بث HLS...';
-  }catch(error){hint.textContent=error.message||'تعذر تجهيز بث HLS.';}
+   liveHlsInstance.loadSource(relayUrl);liveHlsInstance.attachMedia(video);
+   liveHlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)hint.textContent='تعذر تشغيل البث المحلي. تحقق من FFmpeg واتصال جهاز الإدارة بمصدر القناة.';});
+   hint.textContent='جارٍ سحب البث مرة واحدة إلى جهاز الإدارة ثم توزيعه محلياً...';
+  }catch(error){hint.textContent=error.message||'تعذر تجهيز البث المحلي.';}
  }else{
-  video.src=channel.url;video.load();
-  hint.textContent='تم اختيار القناة. اضغط تشغيل إذا لم يبدأ البث تلقائياً.';
-  video.onerror=()=>{hint.textContent='تعذر تشغيل البث في المتصفح. تحقق من صيغة البث وإعدادات المصدر.';};
+  video.src=relayUrl;video.load();
+  hint.textContent='جارٍ الاتصال بالبث المحلي...';
+  video.onerror=()=>{hint.textContent='تعذر تشغيل البث المحلي. تحقق من FFmpeg ومصدر القناة.';};
  }
  try{await video.play();}catch{}
 }
