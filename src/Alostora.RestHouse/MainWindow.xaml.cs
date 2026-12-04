@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private string? _pendingCategoryPosterPath;
     private readonly HttpClient _http = new();
     private readonly int _port;
+    private readonly int _livePort;
     private string? _dashboardKindFilter;
     private int _dashboardSeriesCount;
     private int _dashboardMediaCount;
@@ -77,15 +78,21 @@ public partial class MainWindow : Window
     private sealed record LiveChannelAdminItem(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
 
     public MainWindow(string root, string library, string posters, string? ffmpegPath)
-        : this(root, library, posters, ffmpegPath, 8097)
+        : this(root, library, posters, ffmpegPath, 8097, 8098)
     {
     }
 
     public MainWindow(string root, string library, string posters, string? ffmpegPath, int port)
+        : this(root, library, posters, ffmpegPath, port, port == 8098 ? 8099 : 8098)
+    {
+    }
+
+    public MainWindow(string root, string library, string posters, string? ffmpegPath, int port, int livePort)
     {
         InitializeComponent();
         _root = root;
         _port = port;
+        _livePort = livePort;
         _http.BaseAddress = new Uri($"http://127.0.0.1:{_port}");
         PortBox.Text = _port.ToString();
         _library = library;
@@ -95,7 +102,7 @@ public partial class MainWindow : Window
         LibraryBox.Text = library;
         MediaFolderBox.Text = library;
         PostersFolderBox.Text = posters;
-        AddressBox.Text = $"رابط المشاهدة: http://{GetLanAddress()}:{_port}";
+        AddressBox.Text = $"رابط الاستراحة: http://{GetLanAddress()}:{_port} | البث المباشر: http://{GetLanAddress()}:{_livePort}";
         ViewingUrlText.Text = $"http://{GetLanAddress()}:{_port}";
         _videosView = CollectionViewSource.GetDefaultView(_videos);
         _videosView.Filter = FilterVideosByFolder;
@@ -871,11 +878,13 @@ public partial class MainWindow : Window
 
     private async void EnableFirewall_Click(object sender, RoutedEventArgs e)
     {
-        var ruleName = $"ALOSTORA REST HOUSE TCP {_port}";
+        var ports = new[] { _port, _livePort };
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
-            Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; try { Get-NetFirewallRule -DisplayName '" + ruleName + "' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; New-NetFirewallRule -DisplayName '" + ruleName + "' -Direction Inbound -Action Allow -Protocol TCP -LocalPort " + _port + " -Profile Private | Out-Null; exit 0 } catch { Write-Error $_; exit 1 }\"",
+            Arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; try { " +
+                string.Join(";", ports.Select(port => "$ruleName='ALOSTORA TCP " + port + "'; Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule; New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort " + port + " -Profile Private | Out-Null")) +
+                "; exit 0 } catch { Write-Error $_; exit 1 }\"",
             UseShellExecute = true,
             Verb = "runas",
             WindowStyle = ProcessWindowStyle.Hidden
@@ -891,7 +900,7 @@ public partial class MainWindow : Window
             }
             await process.WaitForExitAsync();
             if (process.ExitCode == 0)
-                MessageBox.Show($"تم السماح باتصالات TCP على المنفذ {_port} ضمن ملف تعريف الشبكة الخاصة. تأكد أن شبكة Windows مضبوطة على «خاصة».", "إعداد الشبكة", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"تم السماح باتصالات TCP على منفذي الاستراحة {_port} والبث المباشر {_livePort} ضمن ملف تعريف الشبكة الخاصة. تأكد أن شبكة Windows مضبوطة على «خاصة».", "إعداد الشبكة", MessageBoxButton.OK, MessageBoxImage.Information);
             else
                 MessageBox.Show("لم يتمكن Windows من إضافة قاعدة جدار الحماية. شغّل البرنامج بصلاحية مسؤول وحاول مجدداً.", "إعداد الشبكة", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
