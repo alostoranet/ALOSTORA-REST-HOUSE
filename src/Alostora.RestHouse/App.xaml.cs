@@ -28,6 +28,47 @@ public sealed record RelinkEpisodeRequest(string VideoId);
 public sealed record UpdateEpisodeRequest(int EpisodeNumber, string? Title);
 public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
 
+public sealed record LiveChannelRequest(string? Id, string? Name, string? Category, string? Url, string? LogoUrl, bool Enabled = true);
+public sealed record LiveChannel(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
+
+public sealed class LiveChannelService
+{
+ private readonly string _path;
+ private readonly object _gate = new();
+ public LiveChannelService(string root) { _path=Path.Combine(root,"live-channels.json"); }
+ public LiveChannel[] List(bool enabledOnly=false)
+ {
+  lock(_gate)
+  {
+   try { var rows=ReadRows(); return (enabledOnly?rows.Where(x=>x.Enabled):rows).OrderBy(x=>x.Category).ThenBy(x=>x.Name).ToArray(); }
+   catch { return Array.Empty<LiveChannel>(); }
+  }
+ }
+ public LiveChannel Save(LiveChannelRequest request)
+ {
+  var name=(request.Name??"").Trim(); var category=(request.Category??"عام").Trim(); var url=(request.Url??"").Trim(); var logo=(request.LogoUrl??"").Trim();
+  if(name.Length is <1 or >100) throw new ArgumentException("اسم القناة مطلوب وبحد أقصى 100 حرف.");
+  if(category.Length is <1 or >60) throw new ArgumentException("التصنيف مطلوب وبحد أقصى 60 حرفاً.");
+  if(url.Length is <1 or >2048) throw new ArgumentException("رابط القناة مطلوب وبحد أقصى 2048 حرفاً.");
+  if(!url.Contains("://",StringComparison.Ordinal)) url="https://"+url;
+  if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https")||string.IsNullOrWhiteSpace(uri.Host)) throw new ArgumentException("رابط القناة يجب أن يكون HTTP أو HTTPS صالحاً.");
+  if(logo.Length>2048) throw new ArgumentException("رابط الشعار غير صالح.");
+  if(logo.Length>0 && (!Uri.TryCreate(logo,UriKind.Absolute,out var logoUri)||logoUri.Scheme is not ("http" or "https"))) throw new ArgumentException("رابط الشعار يجب أن يكون HTTP أو HTTPS صالحاً.");
+  lock(_gate)
+  {
+   var rows=ReadRows(); var id=string.IsNullOrWhiteSpace(request.Id)?Guid.NewGuid().ToString("N"):request.Id.Trim();
+   var item=new LiveChannel(id,name,category,uri.AbsoluteUri,logo.Length==0?null:logo,request.Enabled,DateTime.UtcNow);
+   WriteRows(rows.Where(x=>x.Id!=id).Append(item).ToArray()); return item;
+  }
+ }
+ public bool Delete(string id)
+ {
+  lock(_gate) { var rows=ReadRows(); var next=rows.Where(x=>x.Id!=id).ToArray(); if(next.Length==rows.Length)return false; WriteRows(next); return true; }
+ }
+ private LiveChannel[] ReadRows() => File.Exists(_path)?JsonSerializer.Deserialize<LiveChannel[]>(File.ReadAllText(_path))??Array.Empty<LiveChannel>():Array.Empty<LiveChannel>();
+ private void WriteRows(LiveChannel[] rows) => File.WriteAllText(_path,JsonSerializer.Serialize(rows,new JsonSerializerOptions{WriteIndented=true}));
+}
+
 public partial class App : Application
 {
  private WebApplication? _server;
@@ -77,6 +118,7 @@ public partial class App : Application
    builder.Services.AddSingleton(new CatalogCategoryService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new CustomerMessageService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new RestHouseProfileService(root));
+   builder.Services.AddSingleton(new LiveChannelService(root));
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
@@ -579,6 +621,16 @@ public partial class App : Application
     };
     return Results.File(path,contentType,enableRangeProcessing:contentType.StartsWith("audio/",StringComparison.Ordinal));
    });
+   _server.MapGet("/api/live-channels",(LiveChannelService live)=>Results.Ok(live.List(enabledOnly:true)));
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveChannelService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveChannelService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(live.Save(request));}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+   });
+   _server.MapDelete("/api/admin/live-channels/{id}",(HttpContext c,string id,LiveChannelService live)=>
+   {if(!IsAdmin(c))return Results.NotFound();return live.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound();});
    _server.MapGet("/api/library",(HttpContext c,LibraryService svc,VideoMetadataService meta,SeriesCatalogService catalog,CatalogCategoryService categories,PublicCatalogAccessService publicCatalog,WatchProgressService watchProgress)=>
    {
     var isLocal=IsLocal(c);
