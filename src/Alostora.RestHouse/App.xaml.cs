@@ -37,6 +37,7 @@ public partial class App : Application
  private WebApplication? _server;
  private WebApplication? _liveServer;
  private LiveRelayService? _liveRelay;
+ private LiveViewerTracker? _liveViewerTracker;
  private static readonly HttpClient SupabaseAuthHttpClient = new();
  private static readonly object DiagnosticLogLock = new();
 
@@ -130,6 +131,8 @@ public partial class App : Application
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
    var liveSettings = new LiveStreamSettingsService(root);
    _liveRelay = new LiveRelayService(liveSettings, settings.FfmpegPath, Path.Combine(root,"LiveRelay"));
+   _liveViewerTracker = new LiveViewerTracker();
+   builder.Services.AddSingleton(_liveViewerTracker);
    builder.Services.AddSingleton(liveSettings);
    builder.Services.AddSingleton(_liveRelay);
    builder.Services.AddSingleton<MetadataLookupService>();
@@ -267,6 +270,8 @@ public partial class App : Application
    _server.MapGet("/api/profile",(RestHouseProfileService profile)=>Results.Ok(profile.Load()));
    _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8"})));
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapGet("/api/admin/live-monitoring",(HttpContext c,LiveStreamSettingsService live,LiveViewerTracker monitor)=>
+    IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id)})):Results.NotFound());
    _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
@@ -1252,7 +1257,7 @@ _server.MapGet("/api/admin/seasons",(HttpContext c,string seriesId,SeriesCatalog
      if(!string.IsNullOrWhiteSpace(origin)&&Uri.TryCreate(origin,UriKind.Absolute,out var originUri)&&originUri.Port==settings.Port&&string.Equals(originUri.Host,context.Request.Host.Host,StringComparison.OrdinalIgnoreCase))
      {
       context.Response.Headers.AccessControlAllowOrigin=origin;
-      context.Response.Headers.AccessControlAllowMethods="GET, HEAD, OPTIONS";
+      context.Response.Headers.AccessControlAllowMethods="GET, HEAD, POST, DELETE, OPTIONS";
       context.Response.Headers.AccessControlAllowHeaders="Content-Type, Range";
       context.Response.Headers.AccessControlExposeHeaders="Content-Length, Content-Range";
       context.Response.Headers.Vary="Origin";
@@ -1261,6 +1266,18 @@ _server.MapGet("/api/admin/seasons",(HttpContext c,string seriesId,SeriesCatalog
      context.Response.Headers.CacheControl="no-store, no-cache, must-revalidate";
      await next();
     });
+    _liveServer.MapPost("/live/{id}/viewer/{viewerId}",(string id,string viewerId)=>
+    {
+     if(!Guid.TryParseExact(id,"N",out _)||_liveViewerTracker is null)return Results.NotFound();
+     _liveViewerTracker.Heartbeat(id,viewerId);
+     return Results.NoContent();
+    });
+    _liveServer.MapDelete("/live/{id}/viewer/{viewerId}",(string id,string viewerId)=>
+    {
+     if(!Guid.TryParseExact(id,"N",out _)||_liveViewerTracker is null)return Results.NotFound();
+     _liveViewerTracker.Leave(id,viewerId);
+     return Results.NoContent();
+    });
     _liveServer.MapGet("/live/{id}/index.m3u8",async (string id,HttpContext c)=>
     {
      if(!Guid.TryParseExact(id,"N",out _ )||_liveRelay is null)return Results.NotFound();
@@ -1268,12 +1285,18 @@ _server.MapGet("/api/admin/seasons",(HttpContext c,string seriesId,SeriesCatalog
      if(playlist is null)return Results.Problem(_liveRelay.GetLastError(id)??"تعذر تجهيز البث المحلي.",statusCode:503);
      return Results.File(playlist,"application/vnd.apple.mpegurl");
     });
-    _liveServer.MapGet("/live/{id}/{fileName}",(string id,string fileName)=>
+    _liveServer.MapGet("/live/{id}/{fileName}",(string id,string fileName,HttpContext c)=>
     {
      if(!Guid.TryParseExact(id,"N",out _ )||_liveRelay is null)return Results.NotFound();
      var file=_liveRelay.ResolveOutputFile(id,fileName);
      if(file is null)return Results.NotFound();
-     var type=Path.GetExtension(file).Equals(".m3u8",StringComparison.OrdinalIgnoreCase)?"application/vnd.apple.mpegurl":"video/mp2t";
+     var extension=Path.GetExtension(file);
+     var type=extension.Equals(".m3u8",StringComparison.OrdinalIgnoreCase)?"application/vnd.apple.mpegurl":"video/mp2t";
+     if(extension.Equals(".ts",StringComparison.OrdinalIgnoreCase)&&HttpMethods.IsGet(c.Request.Method)&&_liveViewerTracker is not null)
+     {
+      var deliveredBytes=new FileInfo(file).Length;
+      c.Response.OnCompleted(()=>{_liveViewerTracker.AddDeliveredBytes(id,deliveredBytes);return Task.CompletedTask;});
+     }
      return Results.File(file,type);
     });
     await _liveServer.StartAsync();
