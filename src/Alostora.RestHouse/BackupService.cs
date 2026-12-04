@@ -162,7 +162,7 @@ public static class BackupService
         }
         finally
         {
-            foreach (var configName in new[] { "profile.json", "announcement.json", "customer-page-settings.json", "download-speed-settings.json", "customer-ads.json" })
+            foreach (var configName in new[] { "profile.json", "announcement.json", "customer-page-settings.json", "download-speed-settings.json", "customer-ads.json", "live-channels.json" })
                 try { var staged = Path.Combine(applicationRoot, configName + ".restore.tmp"); if (File.Exists(staged)) File.Delete(staged); } catch { }
             try { if (File.Exists(stagedDatabase)) File.Delete(stagedDatabase); } catch { }
             try { if (Directory.Exists(stagedPosters)) Directory.Delete(stagedPosters, recursive: true); } catch { }
@@ -275,7 +275,7 @@ public static class BackupService
             File.WriteAllText(
                 Path.Combine(tempDirectory, "backup-info.txt"),
                 "ALOSTORA REST HOUSE backup\nCreated UTC: " + DateTime.UtcNow.ToString("O") +
-                "\nContains: SQLite database, poster images, local branding, customer announcement settings, customer page visibility settings, download speed settings, and customer image-ad metadata, and live TV channel settings. Original media files (videos, audio, books, and apps) are not included.");
+                "\nContains: SQLite database, poster images, local branding, customer announcement settings, customer page visibility settings, download speed settings, and customer image-ad metadata and live TV channel settings. Original media files (videos, audio, books, and apps) are not included.");
 
             var archiveDirectory = Path.GetDirectoryName(Path.GetFullPath(archivePath));
             if (string.IsNullOrEmpty(archiveDirectory))
