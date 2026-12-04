@@ -52,6 +52,19 @@ public sealed class LiveChannelServiceTests : IDisposable
         Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, " ", "عام", "https://example.com/live.m3u8", null)));
     }
 
+    [Theory]
+    [InlineData("https://example.com/live.m3u8")]
+    [InlineData("http://example.com/live.ts")]
+    [InlineData("rtsp://192.168.1.20:554/live")]
+    [InlineData("rtmp://stream.example.com/live/channel")]
+    [InlineData("udp://239.1.1.10:1234")]
+    [InlineData("srt://stream.example.com:9000")]
+    public void AcceptsCommonFfmpegLiveSourceProtocols(string url)
+    {
+        var saved = _service.Save(new LiveChannelRequest(null, "قناة اختبار", "اختبار", url, null));
+        Assert.Equal(url, saved.Url);
+    }
+
     [Fact]
     public void DeleteRemovesOnlyTheSelectedChannel()
     {
