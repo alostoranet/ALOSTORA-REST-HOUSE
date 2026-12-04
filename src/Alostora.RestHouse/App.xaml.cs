@@ -96,7 +96,7 @@ public sealed class LiveChannelService
    catch(ArgumentException) { skipped++; }
    extinf=null;
   }
-  if(imported==0) throw new ArgumentException("لم يتم العثور على روابط قنوات صالحة في ملف M3U. تأكد أن الملف يحتوي على أسطر #EXTINF وروابط بث مباشرة.");
+  if(imported==0 && skipped==0) throw new ArgumentException("لم يتم العثور على روابط قنوات في ملف M3U. تأكد أن الملف يحتوي على أسطر #EXTINF وروابط بث مباشرة.");
   return new LivePlaylistImportResult(imported,skipped,categories.OrderBy(x=>x).ToArray());
  }
  public bool Delete(string id)
