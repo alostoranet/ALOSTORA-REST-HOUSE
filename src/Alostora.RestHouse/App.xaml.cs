@@ -835,7 +835,7 @@ public partial class App : Application
    _liveServer.Use(async(context,next)=>
    {
     if(!IsLiveLan(context.Connection.RemoteIpAddress)){context.Response.StatusCode=StatusCodes.Status403Forbidden;return;}
-    context.Response.Headers.CacheControl="no-store";
+    context.Response.Headers["Cache-Control"]="no-store";
     await next();
    });
    _liveServer.MapGet("/live/{id}/index.m3u8",async(HttpContext context,string id)=>
