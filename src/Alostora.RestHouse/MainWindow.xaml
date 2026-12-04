@@ -461,6 +461,7 @@
 <CheckBox x:Name="LiveChannelEnabledCheck" Content="إظهار القناة للعملاء" IsChecked="True" Margin="0,4,0,10"/>
 <WrapPanel>
 <Button Content="حفظ القناة" Click="SaveLiveChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#C9A24D" Foreground="#142D4A" FontWeight="Bold"/>
+<Button Content="استيراد قائمة قنوات M3U" Click="ImportM3uPlaylist_Click" Padding="14,8" Margin="0,0,6,6" Background="#E4EDF7" Foreground="#142D4A" FontWeight="Bold"/>
 <Button Content="قناة جديدة" Click="ClearLiveChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
 <Button Content="التحقق من الرابط" Click="TestLiveChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
 <Button Content="تحديث القنوات" Click="LoadLiveChannels_Click" Padding="14,8" Margin="0,0,6,6"/>
