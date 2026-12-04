@@ -588,27 +588,42 @@ if ($xaml -notmatch 'MediaStorageRootsGrid' -or
 }
 Write-Host "PASS: each registered media folder reports its own size and availability status."
 
-# Live TV is an independent feature with separate persistence, admin controls, and customer playback.
+# Live TV uses one server-side FFmpeg pull per channel and a shared LAN HLS output for all viewers.
 $liveTestsPath = Join-Path $root "tests/Alostora.RestHouse.Tests/LiveChannelServiceTests.cs"
+$relayPath = Join-Path $root "src/Alostora.RestHouse/LiveRelayService.cs"
 if (-not (Test-Path $liveTestsPath) -or
+    -not (Test-Path $relayPath) -or
     $app -notmatch 'class LiveChannelService' -or
     $app -notmatch '/api/live-channels' -or
     $app -notmatch '/api/admin/live-channels' -or
+    $app -notmatch '/live-relay/\{channelId\}/index\.m3u8' -or
+    $app -notmatch 'new LiveRelayService' -or
+    $app -notmatch 'Select\(x=>new\{id=x\.Id,name=x\.Name,category=x\.Category,logoUrl=x\.LogoUrl\}\)' -or
     $app -notmatch 'live-channels.json' -or
+    $relay -notmatch 'ProcessStartInfo' -or
+    $relay -notmatch 'hls_list_size' -or
+    $relay -notmatch 'StopChannelAsync' -or
+    $relay -notmatch 'TimeSpan.FromSeconds\(75\)' -or
     $xaml -notmatch 'Header="📡 البث المباشر"' -or
     $xaml -notmatch 'LiveChannelsGrid' -or
+    $xaml -notmatch 'يعيد توزيعه كبث HLS محلي' -or
     $code -notmatch 'SaveLiveChannel_Click' -or
     $code -notmatch 'DeleteLiveChannel_Click' -or
+    $code -notmatch 'rtsp' -or
     $html -notmatch 'id="liveNav"' -or
     $html -notmatch 'id="liveView"' -or
     $html -notmatch 'function loadLiveChannels\(' -or
     $html -notmatch 'function playLiveChannel\(' -or
+    $html -notmatch '/live-relay/.*index\.m3u8' -or
+    $html -match 'liveOpenLink|channel\.url|updatesCta|footer-updates-button' -or
+    $html -notmatch 'id="liveCategoryList"' -or
+    $html -notmatch 'function renderLiveCategoryChannels\(' -or
     $html -notmatch 'if\(!live\)stopLivePlayback\(\)' -or
     $html -notmatch 'hls.js@1.5.18' -or
     (Get-Content (Join-Path $root "src/Alostora.RestHouse/BackupService.cs") -Raw) -notmatch 'live-channels.json') {
-    throw "Independent live TV management, customer playback, persistence, or backup wiring is incomplete."
+    throw "Shared live relay, hierarchical customer playback, source privacy, or persistence wiring is incomplete."
 }
-Write-Host "PASS: independent live TV channel management, customer player, and backup wiring are present."
+Write-Host "PASS: live TV uses one shared FFmpeg source pull per channel, LAN HLS distribution, and hierarchical customer playback."
 # Series cover selection must preview immediately, after upload/lookup, and when an existing series is selected.
 if ($xaml -notmatch 'x:Name="SeriesPosterPreview"' -or
     $code -notmatch 'UpdateSeriesPosterPreview\(s\.PosterPath\)' -or
@@ -697,11 +712,9 @@ if ($xaml -notmatch 'Content="التحديثات" Click="Updates_Click"' -or
 }
 Write-Host "PASS: the Windows app includes a prepared updates button and a clear not-yet-available message."
 
-# Customer page exposes the same prepared updates action without requiring an update URL.
-if ($html -notmatch 'id="updatesCta"' -or
-    $html -notmatch 'footer-updates-button' -or
-    $html -notmatch "document\.querySelector\('#updatesCta'\)\.addEventListener\('click'" -or
-    $html -notmatch 'سيتم توفير خدمة التحديثات قريباً') {
-    throw "Customer page updates action or its offline-safe placeholder message is missing."
+# Customer page must not expose direct-origin links or the updates button.
+if ($html -match 'liveOpenLink|فتح رابط القناة مباشرة|updatesCta|footer-updates-button|التحديثات' -or
+    $html -match 'channel\.url') {
+    throw "Customer live page must hide source URLs and must not show direct-link or updates controls."
 }
-Write-Host "PASS: customer page exposes the updates button and a clear offline-safe placeholder."
+Write-Host "PASS: customer page hides original stream URLs and has no direct-link or updates button."
