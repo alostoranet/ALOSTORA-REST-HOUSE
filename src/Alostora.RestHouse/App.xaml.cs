@@ -108,7 +108,8 @@ public partial class App : Application
    var supabasePublishableKey=Environment.GetEnvironmentVariable("ALOSTORA_SUPABASE_PUBLISHABLE_KEY")??"sb_publishable_IVA_HybnOmyw0bp-tkJfpw_5VyYr1aV";
    var libraryService = new LibraryService(library,Path.Combine(root,"resthouse.db"));
    builder.Services.AddSingleton(libraryService);
-   builder.Services.AddSingleton(new MediaConversionService(libraryService,settings.FfmpegPath,Path.Combine(root,"TranscodeCache")));
+   var mediaConversionService = new MediaConversionService(libraryService,settings.FfmpegPath,Path.Combine(root,"TranscodeCache"));
+   builder.Services.AddSingleton(mediaConversionService);
    builder.Services.AddSingleton(new WatchProgressService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new VideoMetadataService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new MultiMediaLibraryService(library,Path.Combine(root,"resthouse.db")));
@@ -118,7 +119,11 @@ public partial class App : Application
    builder.Services.AddSingleton(new CatalogCategoryService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new CustomerMessageService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new RestHouseProfileService(root));
-   builder.Services.AddSingleton(new LiveChannelService(root));
+   var liveChannelService = new LiveChannelService(root);
+   builder.Services.AddSingleton(liveChannelService);
+   var liveRelayService = new LiveRelayService(root,liveChannelService,mediaConversionService);
+   builder.Services.AddSingleton(liveRelayService);
+   builder.Services.AddHostedService(provider=>provider.GetRequiredService<LiveRelayService>());
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
@@ -621,7 +626,26 @@ public partial class App : Application
     };
     return Results.File(path,contentType,enableRangeProcessing:contentType.StartsWith("audio/",StringComparison.Ordinal));
    });
-   _server.MapGet("/api/live-channels",(LiveChannelService live)=>Results.Ok(live.List(enabledOnly:true)));
+   _server.MapGet("/api/live-channels",(LiveChannelService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,category=x.Category,logoUrl=x.LogoUrl})));
+   _server.MapGet("/live-relay/{channelId}/index.m3u8",async (HttpContext c,string channelId,LiveRelayService relay)=>
+   {
+    try
+    {
+     var path=await relay.GetPlaylistPathAsync(channelId,c.RequestAborted);
+     c.Response.Headers.CacheControl="no-store";
+     return Results.File(path,"application/vnd.apple.mpegurl");
+    }
+    catch(FileNotFoundException){return Results.NotFound();}
+    catch(OperationCanceledException) when(c.RequestAborted.IsCancellationRequested){return Results.Empty;}
+    catch(Exception ex){return Results.Problem(ex.Message,statusCode:503);}
+   });
+   _server.MapGet("/live-relay/{channelId}/{fileName}",(HttpContext c,string channelId,string fileName,LiveRelayService relay)=>
+   {
+    var path=relay.ResolveSegmentPath(channelId,fileName);
+    if(path is null)return Results.NotFound();
+    c.Response.Headers.CacheControl="public,max-age=60";
+    return Results.File(path,"video/mp2t");
+   });
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveChannelService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
    _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveChannelService live)=>
    {
