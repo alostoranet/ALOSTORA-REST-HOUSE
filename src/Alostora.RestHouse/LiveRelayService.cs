@@ -142,6 +142,25 @@ public sealed class LiveRelayService : BackgroundService
             : "تأخر تجهيز البث المحلي: " + lastErrors);
     }
 
+    public async Task StopChannelAsync(string channelId)
+    {
+        if (!SafeId.IsMatch(channelId) || !_states.TryGetValue(channelId, out var state))
+            return;
+        await state.Gate.WaitAsync();
+        try
+        {
+            await StopProcessLockedAsync(state);
+            try
+            {
+                if (Directory.Exists(state.DirectoryPath))
+                    foreach (var file in Directory.EnumerateFiles(state.DirectoryPath))
+                        try { File.Delete(file); } catch { }
+            }
+            catch { }
+        }
+        finally { state.Gate.Release(); }
+    }
+
     public string? ResolveSegmentPath(string channelId, string fileName)
     {
         if (!SafeId.IsMatch(channelId) || !SafeSegment.IsMatch(fileName) || Path.GetFileName(fileName) != fileName)
