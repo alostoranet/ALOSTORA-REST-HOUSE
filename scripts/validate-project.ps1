@@ -603,6 +603,7 @@ if (-not (Test-Path $liveTestsPath) -or
     $html -notmatch 'id="liveView"' -or
     $html -notmatch 'function loadLiveChannels\(' -or
     $html -notmatch 'function playLiveChannel\(' -or
+    $html -notmatch 'if\(!live\)stopLivePlayback\(\)' -or
     $html -notmatch 'hls.js@1.5.18' -or
     (Get-Content (Join-Path $root "src/Alostora.RestHouse/BackupService.cs") -Raw) -notmatch 'live-channels.json') {
     throw "Independent live TV management, customer playback, persistence, or backup wiring is incomplete."
