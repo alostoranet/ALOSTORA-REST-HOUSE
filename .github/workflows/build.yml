@@ -18,6 +18,24 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Set up Node.js for local HLS player asset
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Vendor pinned HLS.js runtime locally
+        shell: pwsh
+        run: |
+          $package = npm pack hls.js@1.7.4 --pack-destination $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = Join-Path $env:RUNNER_TEMP $package
+          tar -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $vendor = "src/Alostora.RestHouse/wwwroot/vendor"
+          New-Item -ItemType Directory -Force $vendor | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP "package/dist/hls.min.js") (Join-Path $vendor "hls.min.js") -Force
+          Copy-Item (Join-Path $env:RUNNER_TEMP "package/LICENSE") (Join-Path $vendor "HLSJS-LICENSE.txt") -Force
+
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v6
         with:
