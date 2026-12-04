@@ -83,7 +83,7 @@ public sealed class LiveRelayService : IDisposable
                     "-c:a", copy ? "copy" : "aac",
                     "-b:a", "128k", "-f", "hls", "-hls_time", "4",
                     "-hls_list_size", "8", "-hls_flags", "delete_segments+append_list+independent_segments",
-                    "-hls_segment_filename", Path.Combine(relay.Directory, "segment_%06d.ts"),
+                    "-hls_segment_filename", "segment_%06d.ts",
                     Path.Combine(relay.Directory, "index.m3u8") })
                     start.ArgumentList.Add(arg);
 
