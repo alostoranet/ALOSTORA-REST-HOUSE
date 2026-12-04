@@ -88,7 +88,9 @@ public sealed class LiveChannelServiceTests : IDisposable
     public void RejectsEmptyOrUnusableM3uPlaylist()
     {
         Assert.Throws<ArgumentException>(() => _service.ImportM3u(""));
-        Assert.Throws<ArgumentException>(() => _service.ImportM3u("#EXTM3U\n#EXTINF:-1,Bad\nfile:///etc/passwd\n"));
+        var invalid = _service.ImportM3u("#EXTM3U\n#EXTINF:-1,Bad\nfile:///etc/passwd\n");
+        Assert.Equal(0, invalid.Imported);
+        Assert.Equal(1, invalid.Skipped);
     }
 
     [Fact]
