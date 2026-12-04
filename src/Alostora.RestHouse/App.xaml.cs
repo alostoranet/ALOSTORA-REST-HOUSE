@@ -284,7 +284,9 @@ public partial class App : Application
    {
     if(!IsAdmin(c))return Results.NotFound();
     if(request is null||!LiveStreamSettingsService.TryValidateUrl(request.Url,out var validation))return Results.BadRequest(new{success=false,message=request is null?"بيانات الاختبار غير صالحة.":validation});
-    return _liveRelay is null?Results.Problem("خدمة البث غير مهيأة.",statusCode:503):Results.Ok(await _liveRelay.TestSourceAsync(request.Url,c.RequestAborted));
+    if(_liveRelay is null)return Results.Problem("خدمة البث غير مهيأة.",statusCode:503);
+    var result=await _liveRelay.TestSourceAsync(request.Url,c.RequestAborted);
+    return Results.Ok(new{success=result.Success,message=result.Message});
    });
    _server.MapGet("/api/customer-settings",(CustomerPageSettingsService settings)=>Results.Ok(settings.Load()));
    _server.MapGet("/api/admin/customer-settings",(HttpContext c,CustomerPageSettingsService settings)=>
