@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Alostora.RestHouse;
 
-public sealed record AppSettings(string LibraryPath, string PostersPath, string? FfmpegPath = null, int Port = 8097)
+public sealed record AppSettings(string LibraryPath, string PostersPath, string? FfmpegPath = null, int Port = 8097, int LivePort = 8098)
 {
     public static AppSettings Load(string root)
     {
@@ -11,7 +11,8 @@ public sealed record AppSettings(string LibraryPath, string PostersPath, string?
             Path.Combine(root, "Library"),
             Path.Combine(root, "posters"),
             null,
-            8097);
+            8097,
+            8098);
         var path = Path.Combine(root, "settings.json");
         if (!File.Exists(path)) return defaults;
 
@@ -37,13 +38,17 @@ public sealed record AppSettings(string LibraryPath, string PostersPath, string?
         }
 
         var port = loaded.Port is >= 1024 and <= 65535 ? loaded.Port : 8097;
+        var livePort = loaded.LivePort is >= 1024 and <= 65535 && loaded.LivePort != port
+            ? loaded.LivePort
+            : (port == 8098 ? 8099 : 8098);
         try
         {
             return new AppSettings(
                 Path.GetFullPath(loaded.LibraryPath),
                 Path.GetFullPath(loaded.PostersPath),
                 ffmpeg,
-                port);
+                port,
+                livePort);
         }
         catch
         {
@@ -54,23 +59,32 @@ public sealed record AppSettings(string LibraryPath, string PostersPath, string?
     public static void Save(string root, string libraryPath, string postersPath)
     {
         var current = Load(root);
-        SaveAll(root, libraryPath, postersPath, current.FfmpegPath, current.Port);
+        SaveAll(root, libraryPath, postersPath, current.FfmpegPath, current.Port, current.LivePort);
     }
 
     public static void SaveFfmpegPath(string root, string? ffmpegPath)
     {
         var current = Load(root);
-        SaveAll(root, current.LibraryPath, current.PostersPath, ffmpegPath, current.Port);
+        SaveAll(root, current.LibraryPath, current.PostersPath, ffmpegPath, current.Port, current.LivePort);
     }
 
     public static void SavePort(string root, int port)
     {
         if (port is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         var current = Load(root);
-        SaveAll(root, current.LibraryPath, current.PostersPath, current.FfmpegPath, port);
+        if (port == current.LivePort) throw new ArgumentException("يجب أن يختلف منفذ الاستراحة عن منفذ البث المباشر.");
+        SaveAll(root, current.LibraryPath, current.PostersPath, current.FfmpegPath, port, current.LivePort);
     }
 
-    private static void SaveAll(string root, string libraryPath, string postersPath, string? ffmpegPath, int port)
+    public static void SaveLivePort(string root, int livePort)
+    {
+        if (livePort is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(livePort));
+        var current = Load(root);
+        if (livePort == current.Port) throw new ArgumentException("يجب أن يختلف منفذ البث المباشر عن منفذ الاستراحة.");
+        SaveAll(root, current.LibraryPath, current.PostersPath, current.FfmpegPath, current.Port, livePort);
+    }
+
+    private static void SaveAll(string root, string libraryPath, string postersPath, string? ffmpegPath, int port, int livePort)
     {
         Directory.CreateDirectory(root);
         var destination = Path.Combine(root, "settings.json");
@@ -79,7 +93,8 @@ public sealed record AppSettings(string LibraryPath, string PostersPath, string?
             Path.GetFullPath(libraryPath),
             Path.GetFullPath(postersPath),
             string.IsNullOrWhiteSpace(ffmpegPath) ? null : Path.GetFullPath(ffmpegPath),
-            port);
+            port,
+            livePort);
         File.WriteAllText(temporary, JsonSerializer.Serialize(settings,
             new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temporary, destination, overwrite: true);
