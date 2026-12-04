@@ -54,6 +54,11 @@ public sealed class LiveRelayService : BackgroundService
             state.LastAccessUtc = DateTime.UtcNow;
             if (state.Process is null || state.Process.HasExited)
             {
+                var existingPlaylist = Path.Combine(state.DirectoryPath, "index.m3u8");
+                var completedVod = false;
+                try { completedVod = File.Exists(existingPlaylist) && File.ReadAllText(existingPlaylist).Contains("#EXT-X-ENDLIST", StringComparison.Ordinal); } catch { }
+                if (!completedVod)
+                {
                 await StopProcessLockedAsync(state);
                 var tools = _media.GetToolStatus();
                 if (!tools.Available || string.IsNullOrWhiteSpace(tools.FfmpegPath) || !File.Exists(tools.FfmpegPath))
@@ -105,6 +110,7 @@ public sealed class LiveRelayService : BackgroundService
                 process.BeginErrorReadLine();
                 _ = process.StandardOutput.ReadToEndAsync();
                 state.Process = process;
+                }
             }
         }
         finally
@@ -140,6 +146,8 @@ public sealed class LiveRelayService : BackgroundService
     {
         if (!SafeId.IsMatch(channelId) || !SafeSegment.IsMatch(fileName) || Path.GetFileName(fileName) != fileName)
             return null;
+        if (!_channels.List(enabledOnly: true).Any(x => x.Id.Equals(channelId, StringComparison.OrdinalIgnoreCase)))
+            return null;
         if (!_states.TryGetValue(channelId, out var state))
             return null;
         var path = Path.Combine(state.DirectoryPath, fileName);
@@ -165,7 +173,16 @@ public sealed class LiveRelayService : BackgroundService
                     try
                     {
                         if (DateTime.UtcNow - state.LastAccessUtc >= TimeSpan.FromSeconds(75))
+                        {
                             await StopProcessLockedAsync(state);
+                            try
+                            {
+                                if (Directory.Exists(state.DirectoryPath))
+                                    foreach (var file in Directory.EnumerateFiles(state.DirectoryPath))
+                                        try { File.Delete(file); } catch { }
+                            }
+                            catch { }
+                        }
                     }
                     finally { state.Gate.Release(); }
                 }
