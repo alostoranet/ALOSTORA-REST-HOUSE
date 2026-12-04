@@ -1183,7 +1183,7 @@ function loadHlsLibrary(){
   const script=document.createElement('script');
   script.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js';
   script.async=true;script.onload=()=>window.Hls?resolve(window.Hls):reject(new Error('لم يتم تحميل مشغل HLS.'));
-  script.onerror=()=>reject(new Error('تعذر تحميل دعم HLS. تحقق من اتصال الإنترنت أو افتح رابط القناة مباشرة.'));
+  script.onerror=()=>reject(new Error('تعذر تحميل دعم HLS. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.'));
   document.head.append(script);
  });
  return liveHlsLoader;
