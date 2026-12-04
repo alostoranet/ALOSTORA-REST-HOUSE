@@ -23,6 +23,23 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Set up Node.js for the local HLS player
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Vendor HLS.js locally for browser playback
+        shell: pwsh
+        run: |
+          $archive = npm pack hls.js@1.7.4 --silent
+          if (-not (Test-Path $archive)) { throw 'Could not download the pinned HLS.js package.' }
+          tar -xf $archive
+          $vendor = 'src/Alostora.RestHouse/wwwroot/vendor'
+          New-Item -ItemType Directory -Path $vendor -Force | Out-Null
+          Copy-Item 'package/dist/hls.min.js' (Join-Path $vendor 'hls.min.js') -Force
+          Copy-Item 'package/LICENSE' (Join-Path $vendor 'HLSJS-LICENSE.txt') -Force
+          if (-not (Test-Path (Join-Path $vendor 'hls.min.js'))) { throw 'Local HLS.js asset was not created.' }
+
       - name: Restore Windows x64 dependencies
         run: dotnet restore src/Alostora.RestHouse/Alostora.RestHouse.csproj --runtime win-x64
 
@@ -48,6 +65,27 @@ jobs:
 
       - name: Publish self-contained Windows x64 application
         run: dotnet publish src/Alostora.RestHouse/Alostora.RestHouse.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore
+
+      - name: Bundle FFmpeg and FFprobe for local live relay
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials.zip'
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $archive
+          $checksumText = (Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256').Content.Trim()
+          $expected = ($checksumText -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'FFmpeg archive SHA-256 verification failed.' }
+          $extract = Join-Path $env:RUNNER_TEMP 'ffmpeg-essentials'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $ffmpeg = Get-ChildItem -Path $extract -Filter ffmpeg.exe -Recurse | Select-Object -First 1
+          $ffprobe = Get-ChildItem -Path $extract -Filter ffprobe.exe -Recurse | Select-Object -First 1
+          if (-not $ffmpeg -or -not $ffprobe) { throw 'FFmpeg or FFprobe executable was not found in the verified archive.' }
+          $publish = 'src/Alostora.RestHouse/bin/Release/net8.0-windows/win-x64/publish'
+          Copy-Item $ffmpeg.FullName (Join-Path $publish 'ffmpeg.exe') -Force
+          Copy-Item $ffprobe.FullName (Join-Path $publish 'ffprobe.exe') -Force
+          $license = Get-ChildItem -Path $extract -Filter LICENSE.txt -Recurse | Select-Object -First 1
+          if ($license) { Copy-Item $license.FullName (Join-Path $publish 'FFmpeg-LICENSE.txt') -Force }
+          if (-not (Test-Path (Join-Path $publish 'ffmpeg.exe')) -or -not (Test-Path (Join-Path $publish 'ffprobe.exe'))) { throw 'Bundled FFmpeg tools are missing from publish output.' }
 
       - name: Verify installer scripts are included in publish output
         shell: pwsh
