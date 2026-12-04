@@ -1243,7 +1243,17 @@ async function playLiveChannel(channel){
  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
  document.querySelector('#liveStreamMessage').textContent='القسم: '+(channel.category||'عام');
  video.hidden=false;
- const relayUrl='/live-relay/'+encodeURIComponent(channel.id)+'/index.m3u8';
+ let relayUrl;
+ try{
+  const configResponse=await fetch('/api/live-config');
+  if(!configResponse.ok)throw new Error('تعذر معرفة منفذ البث المباشر.');
+  const liveConfig=await configResponse.json();
+  const relayOrigin=new URL(window.location.href);
+  relayOrigin.port=String(liveConfig.port||8098);
+  relayOrigin.pathname='/live-relay/'+encodeURIComponent(channel.id)+'/index.m3u8';
+  relayOrigin.search='';relayOrigin.hash='';
+  relayUrl=relayOrigin.toString();
+ }catch(error){hint.textContent=error.message||'تعذر الاتصال بخدمة البث.';return;}
  if(!video.canPlayType('application/vnd.apple.mpegurl')){
   try{
    const Hls=await loadHlsLibrary();
