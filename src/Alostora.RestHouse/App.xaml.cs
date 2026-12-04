@@ -647,14 +647,24 @@ public partial class App : Application
     return Results.File(path,"video/mp2t");
    });
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveChannelService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
-   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveChannelService live)=>
+   _server.MapPost("/api/admin/live-channels",async (HttpContext c,LiveChannelRequest request,LiveChannelService live,LiveRelayService relay)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
-    try{return Results.Ok(live.Save(request));}
+    try
+    {
+     var saved=live.Save(request);
+     await relay.StopChannelAsync(saved.Id);
+     return Results.Ok(saved);
+    }
     catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
    });
-   _server.MapDelete("/api/admin/live-channels/{id}",(HttpContext c,string id,LiveChannelService live)=>
-   {if(!IsAdmin(c))return Results.NotFound();return live.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound();});
+   _server.MapDelete("/api/admin/live-channels/{id}",async (HttpContext c,string id,LiveChannelService live,LiveRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    var deleted=live.Delete(id);
+    if(deleted)await relay.StopChannelAsync(id);
+    return deleted?Results.Ok(new{deleted=true}):Results.NotFound();
+   });
    _server.MapGet("/api/library",(HttpContext c,LibraryService svc,VideoMetadataService meta,SeriesCatalogService catalog,CatalogCategoryService categories,PublicCatalogAccessService publicCatalog,WatchProgressService watchProgress)=>
    {
     var isLocal=IsLocal(c);
