@@ -283,7 +283,8 @@ public partial class App : Application
    _server.MapPost("/api/admin/live-channels/test",async (HttpContext c,LiveSourceTestRequest request)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
-    if(request is null||!LiveStreamSettingsService.TryValidateUrl(request.Url,out var validation))return Results.BadRequest(new{success=false,message=request is null?"بيانات الاختبار غير صالحة.":validation});
+    if(request is null)return Results.BadRequest(new{success=false,message="بيانات الاختبار غير صالحة."});
+    if(!LiveStreamSettingsService.TryValidateUrl(request.Url,out var validation))return Results.BadRequest(new{success=false,message=validation});
     if(_liveRelay is null)return Results.Problem("خدمة البث غير مهيأة.",statusCode:503);
     var result=await _liveRelay.TestSourceAsync(request.Url,c.RequestAborted);
     return Results.Ok(new{success=result.Success,message=result.Message});
