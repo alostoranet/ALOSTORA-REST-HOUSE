@@ -1,6 +1,11 @@
+using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 
 namespace Alostora.RestHouse;
@@ -100,11 +105,11 @@ public sealed class LiveRelayService : BackgroundService
                     start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
-                process.ErrorDataReceived += (_, e) =>
+                process.ErrorDataReceived += (sender, e) =>
                 {
                     if (string.IsNullOrWhiteSpace(e.Data)) return;
                     state.RecentErrors.Enqueue(e.Data);
-                    while (state.RecentErrors.Count > 20) state.RecentErrors.TryDequeue(out _);
+                    while (state.RecentErrors.Count > 20) state.RecentErrors.TryDequeue(out var dropped);
                 };
                 if (!process.Start())
                     throw new InvalidOperationException("تعذر تشغيل FFmpeg لإعادة بث القناة.");
