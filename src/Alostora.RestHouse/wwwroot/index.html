@@ -176,6 +176,31 @@ main{width:min(100%,1280px);margin:0 auto;padding:22px 24px 32px}
 .download-row progress{width:100%;height:10px;accent-color:var(--gold)}
 .download-status{font-size:12px}
 .download-remove{justify-self:start;min-height:34px;padding:5px 10px;border:1px solid #405970;border-radius:8px;background:#19344b;color:#fff;font-size:12px}
+.live-tv-box{max-width:1050px;margin:0 auto;padding:clamp(16px,3vw,28px);background:linear-gradient(145deg,#142b40,#0c1c2b);border-color:#38536b}
+.live-tv-heading{margin-bottom:18px;padding-bottom:15px;border-bottom:1px solid #30495f}
+.live-tv-kicker{color:#d6b779;font-size:10px;font-weight:900;letter-spacing:2px}
+.live-tv-heading h2{margin:4px 0;color:#f7f3e9;font-size:clamp(22px,4vw,30px);font-weight:900}
+.live-tv-heading p,.live-tv-message{margin:4px 0 13px;color:#b9c6d2;font-size:13px}
+.live-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}
+.live-category-card{position:relative;display:grid;grid-template-columns:48px 1fr auto;grid-template-rows:auto auto;align-items:center;gap:2px 12px;min-height:88px;padding:14px;border:1px solid #38536b;border-radius:14px;background:linear-gradient(140deg,#1a3851,#102438);color:#f7f4ed;text-align:right;box-shadow:0 7px 18px #0003;transition:transform .18s,border-color .18s}
+.live-category-card:hover,.live-channel-card:hover{transform:translateY(-2px);border-color:#d6b779}
+.live-category-icon{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#d6b77920;color:#e4c98f;font-size:24px}
+.live-category-card strong{font-size:16px;font-weight:850}
+.live-category-card small{color:#aebdca;font-size:12px}
+.live-category-arrow{grid-column:3;grid-row:1/3;color:#d6b779;font-size:22px}
+.live-channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}
+.live-channel-card{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 12px;border:1px solid #334e65;border-radius:12px;background:#132a40;color:#f7f4ed;text-align:right;transition:transform .18s,border-color .18s}
+.live-channel-card img,.live-channel-placeholder{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;object-fit:contain;border-radius:10px;background:#203a51}
+.live-channel-placeholder{color:#e2c58b;font-size:20px}
+.live-channel-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.live-channel-copy strong{font-size:14px;font-weight:850}
+.live-channel-copy small{color:#aebdca;font-size:11px}
+.live-back-button{min-height:37px;margin:0 0 14px;padding:6px 14px;border:1px solid #9c855b;border-radius:9px;background:#263d50;color:#f0d9a8;font-weight:800}
+.live-player-panel{margin-top:10px;padding:15px;border:1px solid #38536b;border-radius:14px;background:#091724}
+.live-player-panel h3{margin:0 0 12px;color:#f3e5c5;font-size:19px}
+.live-player-panel video{display:block;width:100%}
+.live-player-panel .meta{margin:10px 0 0;color:#b9c6d2}
+@media(max-width:520px){.live-category-grid{grid-template-columns:1fr}.live-channel-grid{grid-template-columns:1fr}.live-tv-box{padding:14px}}
 .contact-box{margin:0;padding:20px;border:1px solid #2d465c;border-radius:15px;background:linear-gradient(145deg,#142c42,#102338);box-shadow:0 12px 28px #0002}
 .contact-box h2{margin:0 0 7px;font-size:22px;font-weight:850}
 .contact-box p{margin:0 0 16px;color:#b8c5d0;font-size:13px;line-height:1.8}
@@ -356,16 +381,19 @@ button.secondary:hover,.watched-card button:hover,.download-remove:hover,.custom
 </form>
 <p id="contactFeedback" role="status" aria-live="polite"></p>
 </section>
-<section id="liveView" class="contact-box" aria-labelledby="liveTitle" hidden>
- <h2 id="liveTitle">📡 البث المباشر</h2>
- <p id="liveStreamMessage">جارٍ تحميل القنوات...</p>
- <div id="liveChannelsList" class="catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px"></div>
- <h3 id="liveNowTitle" style="margin:14px 0 8px">اختر قناة للمشاهدة</h3>
- <video id="livePlayer" controls playsinline preload="none" hidden style="width:100%;max-height:72vh;min-height:180px;object-fit:contain;border-radius:12px;background:#000"></video>
- <p id="livePlaybackHint" class="meta">اختر قناة من القائمة لبدء المشاهدة.</p>
- <a id="liveOpenLink" class="action" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح رابط القناة مباشرة</a>
+<section id="liveView" class="contact-box live-tv-box" aria-labelledby="liveTitle" hidden>
+ <div class="live-tv-heading"><span class="live-tv-kicker">ALOSTORA LIVE</span><h2 id="liveTitle">📡 البث المباشر</h2><p>اختر القسم، ثم القناة التي تريد مشاهدتها.</p></div>
+ <p id="liveStreamMessage" class="live-tv-message">جارٍ تحميل الأقسام...</p>
+ <button id="liveBackButton" class="live-back-button" type="button" hidden>← رجوع</button>
+ <div id="liveCategoryList" class="live-category-grid"></div>
+ <div id="liveChannelsList" class="live-channel-grid" hidden></div>
+ <div id="livePlayerPanel" class="live-player-panel" hidden>
+  <h3 id="liveNowTitle">البث المباشر</h3>
+  <video id="livePlayer" controls playsinline preload="none" style="width:100%;max-height:72vh;min-height:180px;object-fit:contain;border-radius:12px;background:#000"></video>
+  <p id="livePlaybackHint" class="meta">جارٍ تجهيز البث...</p>
+ </div>
 </section><div id="appToast" class="app-toast" role="status" aria-live="polite"></div></main>
-<div class="footer-contact-wrap"><button id="contactCta" class="footer-contact-button" type="button"><span aria-hidden="true">✉</span> تواصل مع الإدارة للطلب والاستفسار</button><button id="updatesCta" class="footer-updates-button" type="button"><span aria-hidden="true">↻</span> التحديثات</button></div>
+<div class="footer-contact-wrap"><button id="contactCta" class="footer-contact-button" type="button"><span aria-hidden="true">✉</span> تواصل مع الإدارة للطلب والاستفسار</button></div>
 <footer class="developer-credit"><span class="credit-pair"><span class="developer-label"><span class="developer-icon" aria-hidden="true">✦</span> تصميم وبرمجة الاستراحة :</span></span><strong>م/ أبو عبيدة محمد النظاري</strong><a href="https://wa.me/967777824918" target="_blank" rel="noopener noreferrer" aria-label="تواصل عبر واتساب على الرقم 777824918"><span class="whatsapp-mark" aria-hidden="true">◉</span><bdi dir="ltr">777824918</bdi></a></footer>
 <script>
 const defaultCustomerSettings={showCatalog:true,showContinueWatching:true,showAudio:true,showBooks:true,showApps:true,showContact:true,showWelcome:true,showAnnouncement:true,showDownloads:true,showImageAds:true};
@@ -1163,13 +1191,58 @@ function loadHlsLibrary(){
 function stopLivePlayback(){
  const video=document.querySelector('#livePlayer');
  if(liveHlsInstance){liveHlsInstance.destroy();liveHlsInstance=null;}
- video.pause();video.removeAttribute('src');video.load();video.hidden=true;
+ if(video){video.pause();video.removeAttribute('src');video.load();}
+ const panel=document.querySelector('#livePlayerPanel');if(panel)panel.hidden=true;
+}
+let liveChannelsCache=[];
+let liveNavigationLevel='categories';
+let liveSelectedCategory='';
+function renderLiveCategories(){
+ const categories=[...new Set(liveChannelsCache.map(x=>(x.category||'عام').trim()||'عام'))].sort((a,b)=>a.localeCompare(b,'ar'));
+ const grid=document.querySelector('#liveCategoryList'),channels=document.querySelector('#liveChannelsList');
+ grid.replaceChildren();channels.hidden=true;grid.hidden=false;
+ document.querySelector('#livePlayerPanel').hidden=true;
+ document.querySelector('#liveBackButton').hidden=true;
+ document.querySelector('#liveStreamMessage').textContent='اختر القسم لعرض القنوات الموجودة بداخله.';
+ for(const category of categories){
+  const count=liveChannelsCache.filter(x=>(x.category||'عام').trim()===category).length;
+  const card=document.createElement('button');card.type='button';card.className='live-category-card';
+  const icon=document.createElement('span');icon.className='live-category-icon';icon.textContent='▤';
+  const title=document.createElement('strong');title.textContent=category;
+  const meta=document.createElement('small');meta.textContent=count+' قناة';
+  const arrow=document.createElement('span');arrow.className='live-category-arrow';arrow.textContent='←';
+  card.append(icon,title,meta,arrow);card.addEventListener('click',()=>renderLiveCategoryChannels(category));grid.append(card);
+ }
+ liveNavigationLevel='categories';
+}
+function renderLiveCategoryChannels(category){
+ liveSelectedCategory=category;liveNavigationLevel='channels';
+ const rows=liveChannelsCache.filter(x=>(x.category||'عام').trim()===category);
+ const grid=document.querySelector('#liveChannelsList');
+ document.querySelector('#liveCategoryList').hidden=true;grid.hidden=false;grid.replaceChildren();
+ document.querySelector('#livePlayerPanel').hidden=true;
+ document.querySelector('#liveBackButton').hidden=false;
+ document.querySelector('#liveStreamMessage').textContent='قسم '+category+' — اختر القناة للمشاهدة.';
+ for(const channel of rows){
+  const card=document.createElement('button');card.type='button';card.className='live-channel-card';
+  if(channel.logoUrl){const logo=document.createElement('img');logo.src=channel.logoUrl;logo.alt='';logo.loading='lazy';card.append(logo);}
+  else{const logo=document.createElement('span');logo.className='live-channel-placeholder';logo.textContent='▶';card.append(logo);}
+  const copy=document.createElement('span');copy.className='live-channel-copy';
+  const name=document.createElement('strong');name.textContent=channel.name||'قناة';
+  const meta=document.createElement('small');meta.textContent='مشاهدة البث';
+  copy.append(name,meta);const arrow=document.createElement('span');arrow.className='live-category-arrow';arrow.textContent='←';
+  card.append(copy,arrow);card.addEventListener('click',()=>playLiveChannel(channel));grid.append(card);
+ }
 }
 async function playLiveChannel(channel){
- const video=document.querySelector('#livePlayer'),link=document.querySelector('#liveOpenLink'),hint=document.querySelector('#livePlaybackHint');
- stopLivePlayback();
+ const video=document.querySelector('#livePlayer'),hint=document.querySelector('#livePlaybackHint');
+ stopLivePlayback();liveNavigationLevel='player';
+ document.querySelector('#liveCategoryList').hidden=true;document.querySelector('#liveChannelsList').hidden=true;
+ document.querySelector('#liveBackButton').hidden=false;
+ document.querySelector('#livePlayerPanel').hidden=false;
  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
- link.href=channel.url;link.hidden=false;video.hidden=false;
+ document.querySelector('#liveStreamMessage').textContent='القسم: '+(channel.category||'عام');
+ video.hidden=false;
  const isHls=/\.m3u8(?:$|[?#])/i.test(channel.url);
  if(isHls && !video.canPlayType('application/vnd.apple.mpegurl')){
   try{
@@ -1177,38 +1250,33 @@ async function playLiveChannel(channel){
    if(!Hls.isSupported())throw new Error('هذا المتصفح لا يدعم تشغيل HLS.');
    liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
    liveHlsInstance.loadSource(channel.url);liveHlsInstance.attachMedia(video);
-   liveHlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)hint.textContent='تعذر تشغيل القناة عبر HLS. جرّب فتح الرابط مباشرة أو تحقق من المصدر.';});
+   liveHlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)hint.textContent='تعذر تشغيل القناة. تحقق من رابط البث أو توافق المصدر مع المتصفح.';});
    hint.textContent='جارٍ تجهيز بث HLS...';
-  }catch(error){hint.textContent=(error.message||'تعذر تشغيل HLS.')+' يمكنك فتح الرابط مباشرة.';}
+  }catch(error){hint.textContent=error.message||'تعذر تجهيز بث HLS.';}
  }else{
   video.src=channel.url;video.load();
   hint.textContent='تم اختيار القناة. اضغط تشغيل إذا لم يبدأ البث تلقائياً.';
-  video.onerror=()=>{hint.textContent='تعذر تشغيل المصدر في المتصفح. افتح الرابط مباشرة أو تحقق من صيغة البث.';};
+  video.onerror=()=>{hint.textContent='تعذر تشغيل البث في المتصفح. تحقق من صيغة البث وإعدادات المصدر.';};
  }
  try{await video.play();}catch{}
 }
 async function loadLiveChannels(){
- const message=document.querySelector('#liveStreamMessage'),list=document.querySelector('#liveChannelsList');
- stopLivePlayback();document.querySelector('#liveOpenLink').hidden=true;list.replaceChildren();message.textContent='جارٍ تحميل القنوات...';
+ const message=document.querySelector('#liveStreamMessage');
+ stopLivePlayback();message.textContent='جارٍ تحميل أقسام البث...';
+ document.querySelector('#liveCategoryList').replaceChildren();document.querySelector('#liveChannelsList').replaceChildren();
  try{
   const response=await fetch('/api/live-channels');if(!response.ok)throw new Error('تعذر تحميل قائمة القنوات.');
   const channels=await response.json();
-  if(!Array.isArray(channels)||channels.length===0){message.textContent='لا توجد قنوات بث مباشر مفعلة حالياً.';return;}
-  message.textContent='اختر القناة التي تريد مشاهدتها.';
-  for(const channel of channels){
-   const button=document.createElement('button');button.type='button';button.className='catalog-card';button.style.cssText='display:flex;align-items:center;gap:10px;min-height:76px;text-align:right;padding:10px';
-   if(channel.logoUrl){const logo=document.createElement('img');logo.src=channel.logoUrl;logo.alt='';logo.loading='lazy';logo.style.cssText='width:48px;height:48px;object-fit:contain;border-radius:7px';button.append(logo);}
-   const copy=document.createElement('span');copy.style.cssText='display:flex;flex-direction:column;gap:3px';
-   const name=document.createElement('strong');name.textContent=channel.name||'قناة';
-   const category=document.createElement('small');category.textContent=channel.category||'عام';
-   copy.append(name,category);button.append(copy);button.addEventListener('click',()=>playLiveChannel(channel));list.append(button);
-  }
-  if(channels.length===1)await playLiveChannel(channels[0]);
+  liveChannelsCache=Array.isArray(channels)?channels:[];
+  if(!liveChannelsCache.length){message.textContent='لا توجد قنوات بث مباشر مفعلة حالياً.';document.querySelector('#liveCategoryList').hidden=true;return;}
+  renderLiveCategories();
  }catch(error){message.textContent=error.message||'تعذر تحميل القنوات.';}
 }
-
+document.querySelector('#liveBackButton').addEventListener('click',()=>{
+ if(liveNavigationLevel==='player'){stopLivePlayback();renderLiveCategoryChannels(liveSelectedCategory);}
+ else if(liveNavigationLevel==='channels'){renderLiveCategories();}
+});
 document.querySelector('#contactCta').addEventListener('click',openCustomerContact);
-document.querySelector('#updatesCta').addEventListener('click',()=>showAppToast('سيتم توفير خدمة التحديثات قريباً.','info'));
 document.querySelector('#homeNav').addEventListener('click',()=>{showCustomerView('home');goCatalogHome();});
 document.querySelector('#continueNav').addEventListener('click',()=>{activeMediaKind='all';document.querySelectorAll('.media-tab').forEach(x=>x.classList.remove('active'));document.querySelector('#mediaLibrary').hidden=true;showCustomerView('home');document.querySelector('#catalogView').hidden=false;navigateCatalog({type:'continue',title:'متابعة المشاهدة'});});
 document.querySelectorAll('.media-tab').forEach(button=>button.addEventListener('click',()=>{
