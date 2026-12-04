@@ -328,6 +328,17 @@ public partial class App : Application
    });
    _server.MapDelete("/api/admin/live-channels/{id}",(HttpContext c,string id,LiveStreamSettingsService live)=>
    {if(!IsAdmin(c))return Results.NotFound();return live.DeleteChannel(id)?Results.Ok(new{deleted=true}):Results.NotFound();});
+   _server.MapPost("/api/admin/live-channels/test",async (HttpContext c,LiveStreamSettingsRequest request)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    var value=(request?.Url??"").Trim();
+    if(value.Length==0||value.Length>2048)return Results.BadRequest(new{error="أدخل رابط مصدر صحيحاً."});
+    if(!value.Contains("://",StringComparison.Ordinal))value="http://"+value;
+    if(!Uri.TryCreate(value,UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https" or "rtsp" or "rtsps" or "rtmp" or "rtmps" or "udp" or "tcp" or "srt"))
+     return Results.BadRequest(new{error="صيغة المصدر غير مدعومة."});
+    var result=await _liveRelay!.TestSourceAsync(uri.AbsoluteUri,c.RequestAborted);
+    return Results.Ok(new{reachable=result.Success,status=result.Success?200:0,message=result.Message});
+   });
    _server.MapGet("/api/admin/live-stream",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(new{url=live.Load()}):Results.NotFound());
    _server.MapPost("/api/admin/live-stream",(HttpContext c,LiveStreamSettingsRequest request,LiveStreamSettingsService live)=>
    {
