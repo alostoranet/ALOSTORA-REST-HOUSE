@@ -216,8 +216,15 @@ public sealed class LiveRelayService : IDisposable
                 if (DateTime.UtcNow - relay.LastRequestUtc >= TimeSpan.FromSeconds(10))
                 {
                     StopProcess(relay);
-                    _relays.TryRemove(relay.Id, out _);
-                    try { if (Directory.Exists(relay.Directory)) Directory.Delete(relay.Directory, true); } catch { }
+                    // Keep the relay entry: a request may already hold this instance while
+                    // the reaper owns its gate. Reusing it avoids orphaned FFmpeg processes.
+                    try
+                    {
+                        if (Directory.Exists(relay.Directory))
+                            foreach (var file in Directory.EnumerateFiles(relay.Directory))
+                                try { File.Delete(file); } catch { }
+                    }
+                    catch { }
                 }
             }
             finally { relay.Gate.Release(); }
