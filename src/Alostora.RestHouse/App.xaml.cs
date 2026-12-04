@@ -835,7 +835,17 @@ public partial class App : Application
    _liveServer.Use(async(context,next)=>
    {
     if(!IsLiveLan(context.Connection.RemoteIpAddress)){context.Response.StatusCode=StatusCodes.Status403Forbidden;return;}
+    var origin=context.Request.Headers.Origin.ToString();
+    if(Uri.TryCreate(origin,UriKind.Absolute,out var originUri)&&originUri.Port==8097&&
+       string.Equals(originUri.Host,context.Request.Host.Host,StringComparison.OrdinalIgnoreCase))
+    {
+     context.Response.Headers["Access-Control-Allow-Origin"]=origin;
+     context.Response.Headers["Vary"]="Origin";
+     context.Response.Headers["Access-Control-Allow-Methods"]="GET, HEAD, OPTIONS";
+     context.Response.Headers["Access-Control-Allow-Headers"]="Range";
+    }
     context.Response.Headers["Cache-Control"]="no-store";
+    if(HttpMethods.IsOptions(context.Request.Method)){context.Response.StatusCode=StatusCodes.Status204NoContent;return;}
     await next();
    });
    _liveServer.MapGet("/live/{id}/index.m3u8",async(HttpContext context,string id)=>
