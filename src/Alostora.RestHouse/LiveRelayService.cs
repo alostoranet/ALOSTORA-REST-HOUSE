@@ -25,6 +25,7 @@ public sealed class LiveRelayService : BackgroundService
         public string DirectoryPath = "";
     }
 
+    private static readonly TimeSpan IdleShutdownDelay = TimeSpan.FromSeconds(10);
     private static readonly Regex SafeId = new("^[a-fA-F0-9]{16,64}$", RegexOptions.Compiled);
     private static readonly Regex SafeSegment = new("^segment_[0-9]{6,12}\\.ts$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private readonly string _root;
@@ -185,13 +186,13 @@ public sealed class LiveRelayService : BackgroundService
             {
                 foreach (var state in _states.Values)
                 {
-                    if (DateTime.UtcNow - state.LastAccessUtc < TimeSpan.FromSeconds(75))
+                    if (DateTime.UtcNow - state.LastAccessUtc < IdleShutdownDelay)
                         continue;
                     if (!await state.Gate.WaitAsync(0, stoppingToken))
                         continue;
                     try
                     {
-                        if (DateTime.UtcNow - state.LastAccessUtc >= TimeSpan.FromSeconds(75))
+                        if (DateTime.UtcNow - state.LastAccessUtc >= IdleShutdownDelay)
                         {
                             await StopProcessLockedAsync(state);
                             try
