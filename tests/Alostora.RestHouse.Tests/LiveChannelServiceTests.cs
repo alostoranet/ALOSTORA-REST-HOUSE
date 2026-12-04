@@ -39,8 +39,8 @@ public sealed class LiveChannelServiceTests : IDisposable
     [Fact]
     public void UpdatingChannelKeepsItsIdentity()
     {
-        var saved = _service.Save(new LiveChannelRequest(null, "اسم أول", "عام", "https://example.com/one.mp4"));
-        var updated = _service.Save(new LiveChannelRequest(saved.Id, "اسم جديد", "رياضة", "https://example.com/two.mp4"));
+        var saved = _service.Save(new LiveChannelRequest(null, "اسم أول", "عام", "https://example.com/one.mp4", null));
+        var updated = _service.Save(new LiveChannelRequest(saved.Id, "اسم جديد", "رياضة", "https://example.com/two.mp4", null));
         Assert.Equal(saved.Id, updated.Id);
         Assert.Equal("اسم جديد", Assert.Single(_service.List()).Name);
     }
@@ -49,14 +49,14 @@ public sealed class LiveChannelServiceTests : IDisposable
     public void RejectsInvalidSchemesAndMissingNames()
     {
         Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, "قناة", "عام", "javascript:alert(1)")));
-        Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, " ", "عام", "https://example.com/live.m3u8")));
+        Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, " ", "عام", "https://example.com/live.m3u8", null)));
     }
 
     [Fact]
     public void DeleteRemovesOnlyTheSelectedChannel()
     {
-        var first = _service.Save(new LiveChannelRequest(null, "الأولى", "عام", "https://example.com/1.mp4"));
-        var second = _service.Save(new LiveChannelRequest(null, "الثانية", "عام", "https://example.com/2.mp4"));
+        var first = _service.Save(new LiveChannelRequest(null, "الأولى", "عام", "https://example.com/1.mp4", null));
+        var second = _service.Save(new LiveChannelRequest(null, "الثانية", "عام", "https://example.com/2.mp4", null));
         Assert.True(_service.Delete(first.Id));
         Assert.False(_service.Delete(first.Id));
         Assert.Equal(second.Id, Assert.Single(_service.List()).Id);
