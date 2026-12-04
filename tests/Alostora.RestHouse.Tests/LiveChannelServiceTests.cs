@@ -68,11 +68,11 @@ public sealed class LiveChannelServiceTests : IDisposable
     [Fact]
     public void ImportsM3uChannelsWithNamesGroupsAndLogos()
     {
-        var playlist = "#EXTM3U\\n" +
-            "#EXTINF:-1 tvg-name=\\"Al Jazeera\\" tvg-logo=\\"https://example.com/logo.png\\" group-title=\\"News\\",Al Jazeera HD\\n" +
-            "https://example.com/live.m3u8\\n" +
-            "#EXTINF:-1 group-title=\\"Sports\\",Sports One\\n" +
-            "https://example.com/sports.ts\\n";
+        var playlist = "#EXTM3U\n" +
+            "#EXTINF:-1 tvg-name=\"Al Jazeera\" tvg-logo=\"https://example.com/logo.png\" group-title=\"News\",Al Jazeera HD\n" +
+            "https://example.com/live.m3u8\n" +
+            "#EXTINF:-1 group-title=\"Sports\",Sports One\n" +
+            "https://example.com/sports.ts\n";
 
         var result = _service.ImportM3u(playlist);
 
@@ -88,7 +88,7 @@ public sealed class LiveChannelServiceTests : IDisposable
     public void RejectsEmptyOrUnusableM3uPlaylist()
     {
         Assert.Throws<ArgumentException>(() => _service.ImportM3u(""));
-        Assert.Throws<ArgumentException>(() => _service.ImportM3u("#EXTM3U\\n#EXTINF:-1,Bad\\nfile:///etc/passwd\\n"));
+        Assert.Throws<ArgumentException>(() => _service.ImportM3u("#EXTM3U\n#EXTINF:-1,Bad\nfile:///etc/passwd\n"));
     }
 
     [Fact]
