@@ -170,6 +170,47 @@ public partial class MainWindow : Window
         LiveStreamStatusText.Text = $"صيغة المصدر مقبولة ({uri.Scheme.ToUpperInvariant()}). سيقوم FFmpeg بسحبه مرة واحدة وإعادة بثه محلياً للعملاء عند بدء المشاهدة. هذا الفحص لا يؤكد أن المصدر يعمل فعلياً.";
     }
 
+    private async void ImportM3uPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "اختيار قائمة قنوات IPTV",
+            Filter = "قوائم IPTV (*.m3u;*.m3u8)|*.m3u;*.m3u8|كل الملفات (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var info = new FileInfo(dialog.FileName);
+            if (info.Length > 5 * 1024 * 1024)
+            {
+                LiveStreamStatusText.Text = "حجم القائمة أكبر من 5 ميجابايت.";
+                return;
+            }
+            LiveStreamStatusText.Text = "جارٍ قراءة قائمة IPTV واستيراد القنوات...";
+            var content = await File.ReadAllTextAsync(dialog.FileName);
+            var response = await _http.PostAsJsonAsync("/api/admin/live-channels/import", new { content });
+            var body = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                LiveStreamStatusText.Text = "تعذر استيراد القائمة: " + body;
+                return;
+            }
+            using var document = System.Text.Json.JsonDocument.Parse(body);
+            var root = document.RootElement;
+            var imported = root.GetProperty("imported").GetInt32();
+            var skipped = root.GetProperty("skipped").GetInt32();
+            var categories = root.GetProperty("categories").EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+            await LoadLiveChannelsAsync();
+            LiveStreamStatusText.Text = $"اكتمل الاستيراد: {imported} قناة جديدة، تم تجاوز {skipped} رابطاً غير صالح أو مكرر. الأقسام: {string.Join("، ", categories)}";
+        }
+        catch (Exception ex)
+        {
+            LiveStreamStatusText.Text = "تعذر استيراد قائمة IPTV: " + ex.Message;
+        }
+    }
+
     private async void DeleteLiveChannel_Click(object sender, RoutedEventArgs e)
     {
         var id = LiveChannelIdBox.Text.Trim();
