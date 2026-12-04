@@ -70,7 +70,7 @@ public sealed class LiveChannelService
   var imported=0; var skipped=0; string? extinf=null;
   var categories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   var existing=List().Select(x=>x.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
-  foreach(var raw in content.Split(new[]{'\\r','\\n'},StringSplitOptions.RemoveEmptyEntries))
+  foreach(var raw in content.Split((char)10,StringSplitOptions.RemoveEmptyEntries))
   {
    var line=raw.Trim();
    if(line.Length==0) continue;
@@ -79,9 +79,9 @@ public sealed class LiveChannelService
    if(extinf is null) { skipped++; continue; }
    var comma=extinf.IndexOf(',');
    var displayName=comma>=0?extinf[(comma+1)..].Trim():"";
-   var nameMatch=Regex.Match(extinf,@"(?:^|\\s)tvg-name=""([^""]*)""",RegexOptions.IgnoreCase);
-   var logoMatch=Regex.Match(extinf,@"(?:^|\\s)tvg-logo=""([^""]*)""",RegexOptions.IgnoreCase);
-   var groupMatch=Regex.Match(extinf,@"(?:^|\\s)group-title=""([^""]*)""",RegexOptions.IgnoreCase);
+   var nameMatch=Regex.Match(extinf,@"(?:^| )tvg-name=""([^""]*)""",RegexOptions.IgnoreCase);
+   var logoMatch=Regex.Match(extinf,@"(?:^| )tvg-logo=""([^""]*)""",RegexOptions.IgnoreCase);
+   var groupMatch=Regex.Match(extinf,@"(?:^| )group-title=""([^""]*)""",RegexOptions.IgnoreCase);
    var name=string.IsNullOrWhiteSpace(displayName)?nameMatch.Groups[1].Value.Trim():displayName;
    if(string.IsNullOrWhiteSpace(name)) name=nameMatch.Groups[1].Value.Trim();
    if(string.IsNullOrWhiteSpace(name)) name="قناة مستوردة "+(imported+1);
