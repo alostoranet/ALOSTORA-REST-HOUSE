@@ -515,33 +515,35 @@ function stopLivePlayback(){
  video.pause();video.removeAttribute('src');video.load();
 }
 async function playLiveChannel(channel){
- const video=document.querySelector('#livePlayer'),frame=document.querySelector('#liveFrame'),link=document.querySelector('#liveOpenLink');
- stopLivePlayback();frame.style.display='none';frame.removeAttribute('src');link.hidden=true;link.removeAttribute('href');
- document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
- const hint=document.querySelector('#livePlaybackHint');
- hint.textContent='جارٍ تجهيز البث داخل المتصفح...';
- if(!channel.url||!/^https?:\/\//i.test(channel.url)){hint.textContent='رابط القناة غير صالح. يجب أن يبدأ بـ http:// أو https://';return;}
- video.hidden=false;
- video.onerror=()=>{hint.textContent='تعذر تشغيل البث. تحقق من رابط القائمة وملفات المقاطع وترويسات CORS وترميز الفيديو والصوت.';};
- if(/\\.m3u8(?:$|[?#])/i.test(channel.url)){
-  if(window.Hls&&Hls.isSupported()){
-   liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
-   liveHlsInstance.on(Hls.Events.ERROR,(_event,data)=>{
-    if(!data.fatal)return;
-    if(data.type===Hls.ErrorTypes.NETWORK_ERROR){hint.textContent='تعذر تحميل قائمة HLS أو أحد المقاطع. قد يمنع الخادم طلبات CORS أو يكون الرابط غير متاح.';liveHlsInstance?.startLoad();return;}
-    if(data.type===Hls.ErrorTypes.MEDIA_ERROR){hint.textContent='حدث خطأ في فك ترميز الصوت أو الفيديو؛ نحاول استعادة المشغل...';liveHlsInstance?.recoverMediaError();return;}
-    hint.textContent='تعذر تشغيل بث HLS في هذا المتصفح. راجع صيغة الترميز وسلامة قائمة البث.';stopLivePlayback();
-   });
-   liveHlsInstance.loadSource(channel.url);liveHlsInstance.attachMedia(video);
-   hint.textContent='تم تحميل مشغل HLS المحلي. اضغط تشغيل إذا لم يبدأ تلقائياً.';
-   return;
+  const video=document.querySelector('#livePlayer'),frame=document.querySelector('#liveFrame'),link=document.querySelector('#liveOpenLink');
+  stopLivePlayback();frame.style.display='none';frame.removeAttribute('src');link.hidden=true;link.removeAttribute('href');
+  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
+  const hint=document.querySelector('#livePlaybackHint');
+  hint.textContent='جارٍ تشغيل القناة من خادم الشبكة المحلي...';
+  if(!channel.url||!channel.url.startsWith('/live/')){hint.textContent='مسار البث المحلي غير صالح.';return;}
+  const relayUrl=new URL(channel.url,window.location.origin);relayUrl.port='8098';
+  const playbackUrl=relayUrl.toString();
+  video.hidden=false;
+  video.onerror=()=>{hint.textContent='تعذر تشغيل البث المحلي. تحقق من FFmpeg ومصدر القناة.';};
+  if(/\.m3u8(?:$|[?#])/i.test(playbackUrl)){
+   if(window.Hls&&Hls.isSupported()){
+    liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
+    liveHlsInstance.on(Hls.Events.ERROR,(_event,data)=>{
+     if(!data.fatal)return;
+     if(data.type===Hls.ErrorTypes.NETWORK_ERROR){hint.textContent='تعذر تحميل البث المحلي. تحقق من تشغيل FFmpeg والمنفذ 8098.';liveHlsInstance?.startLoad();return;}
+     if(data.type===Hls.ErrorTypes.MEDIA_ERROR){hint.textContent='حدث خطأ في فك ترميز الصوت أو الفيديو؛ نحاول استعادة المشغل...';liveHlsInstance?.recoverMediaError();return;}
+     hint.textContent='تعذر تشغيل القناة في هذا المتصفح.';stopLivePlayback();
+    });
+    liveHlsInstance.loadSource(playbackUrl);liveHlsInstance.attachMedia(video);
+    hint.textContent='تم الاتصال بالبث المحلي. اضغط تشغيل إذا لم يبدأ تلقائياً.';
+    return;
+   }
+   if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.src=playbackUrl;video.load();hint.textContent='تم تحميل بث HLS المحلي. اضغط تشغيل لبدء المشاهدة.';return;
+   }
+   hint.textContent='هذا المتصفح لا يدعم HLS ولا يتوفر محرك MediaSource متوافق.';return;
   }
-  if(video.canPlayType('application/vnd.apple.mpegurl')){
-   video.src=channel.url;video.load();hint.textContent='يستخدم المتصفح دعم HLS المدمج. اضغط تشغيل لبدء المشاهدة.';return;
-  }
-  hint.textContent='هذا المتصفح لا يدعم HLS ولا يتوفر محرك MediaSource متوافق.';return;
- }
- video.src=channel.url;video.load();hint.textContent='تم تحميل رابط الفيديو. اضغط تشغيل لبدء المشاهدة.';
+  hint.textContent='صيغة رابط البث المحلي غير مدعومة.';
 }
 async function loadLiveStream(){
  const message=document.querySelector('#liveStreamMessage'),list=document.querySelector('#liveChannelsList'),video=document.querySelector('#livePlayer'),frame=document.querySelector('#liveFrame'),link=document.querySelector('#liveOpenLink');
