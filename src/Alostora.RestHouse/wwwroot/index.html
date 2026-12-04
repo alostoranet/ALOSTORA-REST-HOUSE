@@ -176,6 +176,31 @@ main{width:min(100%,1280px);margin:0 auto;padding:22px 24px 32px}
 .download-row progress{width:100%;height:10px;accent-color:var(--gold)}
 .download-status{font-size:12px}
 .download-remove{justify-self:start;min-height:34px;padding:5px 10px;border:1px solid #405970;border-radius:8px;background:#19344b;color:#fff;font-size:12px}
+.live-tv-box{max-width:1050px;margin:0 auto;padding:clamp(16px,3vw,28px);background:linear-gradient(145deg,#142b40,#0c1c2b);border-color:#38536b}
+.live-tv-heading{margin-bottom:18px;padding-bottom:15px;border-bottom:1px solid #30495f}
+.live-tv-kicker{color:#d6b779;font-size:10px;font-weight:900;letter-spacing:2px}
+.live-tv-heading h2{margin:4px 0;color:#f7f3e9;font-size:clamp(22px,4vw,30px);font-weight:900}
+.live-tv-heading p,.live-tv-message{margin:4px 0 13px;color:#b9c6d2;font-size:13px}
+.live-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}
+.live-category-card{position:relative;display:grid;grid-template-columns:48px 1fr auto;grid-template-rows:auto auto;align-items:center;gap:2px 12px;min-height:88px;padding:14px;border:1px solid #38536b;border-radius:14px;background:linear-gradient(140deg,#1a3851,#102438);color:#f7f4ed;text-align:right;box-shadow:0 7px 18px #0003;transition:transform .18s,border-color .18s}
+.live-category-card:hover,.live-channel-card:hover{transform:translateY(-2px);border-color:#d6b779}
+.live-category-icon{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#d6b77920;color:#e4c98f;font-size:24px}
+.live-category-card strong{font-size:16px;font-weight:850}
+.live-category-card small{color:#aebdca;font-size:12px}
+.live-category-arrow{grid-column:3;grid-row:1/3;color:#d6b779;font-size:22px}
+.live-channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}
+.live-channel-card{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 12px;border:1px solid #334e65;border-radius:12px;background:#132a40;color:#f7f4ed;text-align:right;transition:transform .18s,border-color .18s}
+.live-channel-card img,.live-channel-placeholder{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;object-fit:contain;border-radius:10px;background:#203a51}
+.live-channel-placeholder{color:#e2c58b;font-size:20px}
+.live-channel-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.live-channel-copy strong{font-size:14px;font-weight:850}
+.live-channel-copy small{color:#aebdca;font-size:11px}
+.live-back-button{min-height:37px;margin:0 0 14px;padding:6px 14px;border:1px solid #9c855b;border-radius:9px;background:#263d50;color:#f0d9a8;font-weight:800}
+.live-player-panel{margin-top:10px;padding:15px;border:1px solid #38536b;border-radius:14px;background:#091724}
+.live-player-panel h3{margin:0 0 12px;color:#f3e5c5;font-size:19px}
+.live-player-panel video{display:block;width:100%}
+.live-player-panel .meta{margin:10px 0 0;color:#b9c6d2}
+@media(max-width:520px){.live-category-grid{grid-template-columns:1fr}.live-channel-grid{grid-template-columns:1fr}.live-tv-box{padding:14px}}
 .contact-box{margin:0;padding:20px;border:1px solid #2d465c;border-radius:15px;background:linear-gradient(145deg,#142c42,#102338);box-shadow:0 12px 28px #0002}
 .contact-box h2{margin:0 0 7px;font-size:22px;font-weight:850}
 .contact-box p{margin:0 0 16px;color:#b8c5d0;font-size:13px;line-height:1.8}
@@ -185,7 +210,7 @@ main{width:min(100%,1280px);margin:0 auto;padding:22px 24px 32px}
 .contact-form button{justify-self:start;min-height:42px;padding:9px 18px;border:0;border-radius:9px;background:linear-gradient(135deg,#d9bd83,#b89155);color:#17283a;font-weight:850}
 .contact-form button:disabled{opacity:.6;cursor:wait}
 #contactFeedback{min-height:20px;margin:8px 0 0;font-weight:700}
-.footer-contact-wrap{display:flex;justify-content:center;align-items:center;margin:18px auto 5px;padding:12px 8px 0;border-top:1px solid #263e54}.developer-credit{max-width:1100px;margin:4px auto 8px;padding:9px 6px;border-top:1px solid #263e54;color:#e4d1a8;text-align:center;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px 8px;flex-wrap:wrap}.developer-credit strong{color:#e4d1a8;font-size:14px;font-weight:800}.credit-pair{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}.developer-label{display:inline-flex;align-items:center;gap:4px;color:#e4d1a8;font-size:14px;font-weight:800}.developer-icon{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #536b7e;border-radius:50%;color:#d9bd83;font-size:10px}.footer-updates-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 16px;border:1px solid #b9852d;border-radius:7px;background:linear-gradient(110deg,#f0c96b,#b9852d);color:#17283a;font-size:13px;font-weight:850;cursor:pointer;box-shadow:0 4px 12px #0003}.footer-updates-button:hover{background:linear-gradient(110deg,#ffdc82,#c18e36)}
+.footer-contact-wrap{display:flex;justify-content:center;align-items:center;margin:18px auto 5px;padding:12px 8px 0;border-top:1px solid #263e54}.developer-credit{max-width:1100px;margin:4px auto 8px;padding:9px 6px;border-top:1px solid #263e54;color:#e4d1a8;text-align:center;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px 8px;flex-wrap:wrap}.developer-credit strong{color:#e4d1a8;font-size:14px;font-weight:800}.credit-pair{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}.developer-label{display:inline-flex;align-items:center;gap:4px;color:#e4d1a8;font-size:14px;font-weight:800}.developer-icon{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #536b7e;border-radius:50%;color:#d9bd83;font-size:10px}
 .footer-contact-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;min-width:min(300px,90vw);padding:9px 20px;border:1px solid #d5b879;border-radius:7px;background:linear-gradient(110deg,#17364b,#244b60);color:#f0dfba;font-size:14px;font-weight:850;white-space:nowrap;flex:0 0 auto;cursor:pointer;box-shadow:0 5px 15px #0004}.footer-contact-button span{font-size:17px;color:#e5c98e}.developer-credit a{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #315b50;border-radius:16px;background:#102d2a;color:#a9e3c7;text-decoration:none;font-size:10px;font-weight:800;direction:ltr;white-space:nowrap;flex:0 0 auto;transition:background .2s,border-color .2s}.developer-credit a:hover{background:#174238;border-color:#4b9678}.whatsapp-mark{font-size:12px;color:#7bd6a6}
 .app-toast{position:fixed;z-index:9999;right:18px;bottom:18px;max-width:min(92vw,420px);padding:13px 17px;border-radius:11px;background:#176b3a;color:#fff;box-shadow:0 12px 34px #0006;font-weight:700;line-height:1.7;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .2s,transform .2s}
 .app-toast.visible{opacity:1;transform:translateY(0)}
@@ -298,7 +323,7 @@ button.secondary:hover,.watched-card button:hover,.download-remove:hover,.custom
 }
 
 </style></head><body>
-<header><div class="brand-bar"><img id="brandLogo" class="brand-logo" alt="شعار الاستراحة" hidden><div><h1 id="brandRestHouse">استراحة الأسطورة</h1><p id="brandNetwork">شبكة الأسطورة نت — مكتبة المشاهدة</p></div></div><nav class="customer-nav" aria-label="التنقل الرئيسي"><button id="homeNav" class="nav-button compact-top-nav" type="button" hidden>⌂ الرئيسية</button><button id="contactNav" class="nav-button compact-top-nav" type="button">✉ تواصل مع الإدارة</button><button id="continueNav" class="nav-button continue-nav" type="button" aria-label="فتح سجل مشاهداتك ومتابعة الفيديوهات"><span aria-hidden="true">▶</span> مشاهداتي</button></nav><div class="header-search"><label class="search-box" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="البحث في المكتبة" placeholder="ابحث عن فيلم أو مسلسل..."></label></div></header>
+<header><div class="brand-bar"><img id="brandLogo" class="brand-logo" alt="شعار الاستراحة" hidden><div><h1 id="brandRestHouse">استراحة الأسطورة</h1><p id="brandNetwork">شبكة الأسطورة نت — مكتبة المشاهدة</p></div></div><nav class="customer-nav" aria-label="التنقل الرئيسي"><button id="homeNav" class="nav-button compact-top-nav" type="button" hidden>⌂ الرئيسية</button><button id="liveNav" class="nav-button compact-top-nav" type="button">📡 البث المباشر</button><button id="contactNav" class="nav-button compact-top-nav" type="button">✉ تواصل مع الإدارة</button><button id="continueNav" class="nav-button continue-nav" type="button" aria-label="فتح سجل مشاهداتك ومتابعة الفيديوهات"><span aria-hidden="true">▶</span> مشاهداتي</button></nav><div class="header-search"><label class="search-box" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="البحث في المكتبة" placeholder="ابحث عن فيلم أو مسلسل..."></label></div></header>
 <div id="announcementBanner" class="announcement-banner" role="status" aria-live="polite" hidden><strong id="announcementTitle"></strong><p><span id="announcementMessage"></span></p></div>
 <section id="customerAds" class="customer-ads" aria-label="إعلانات الاستراحة" hidden>
  <div id="customerAdStage" class="customer-ad-stage"></div>
@@ -355,8 +380,20 @@ button.secondary:hover,.watched-card button:hover,.download-remove:hover,.custom
 <button id="customerMessageSend" type="submit">إرسال الرسالة للإدارة</button>
 </form>
 <p id="contactFeedback" role="status" aria-live="polite"></p>
+</section>
+<section id="liveView" class="contact-box live-tv-box" aria-labelledby="liveTitle" hidden>
+ <div class="live-tv-heading"><span class="live-tv-kicker">ALOSTORA LIVE</span><h2 id="liveTitle">📡 البث المباشر</h2><p>اختر القسم، ثم القناة التي تريد مشاهدتها.</p></div>
+ <p id="liveStreamMessage" class="live-tv-message">جارٍ تحميل الأقسام...</p>
+ <button id="liveBackButton" class="live-back-button" type="button" hidden>← رجوع</button>
+ <div id="liveCategoryList" class="live-category-grid"></div>
+ <div id="liveChannelsList" class="live-channel-grid" hidden></div>
+ <div id="livePlayerPanel" class="live-player-panel" hidden>
+  <h3 id="liveNowTitle">البث المباشر</h3>
+  <video id="livePlayer" controls playsinline preload="none" style="width:100%;max-height:72vh;min-height:180px;object-fit:contain;border-radius:12px;background:#000"></video>
+  <p id="livePlaybackHint" class="meta">جارٍ تجهيز البث...</p>
+ </div>
 </section><div id="appToast" class="app-toast" role="status" aria-live="polite"></div></main>
-<div class="footer-contact-wrap"><button id="contactCta" class="footer-contact-button" type="button"><span aria-hidden="true">✉</span> تواصل مع الإدارة للطلب والاستفسار</button><button id="updatesCta" class="footer-updates-button" type="button"><span aria-hidden="true">↻</span> التحديثات</button></div>
+<div class="footer-contact-wrap"><button id="contactCta" class="footer-contact-button" type="button"><span aria-hidden="true">✉</span> تواصل مع الإدارة للطلب والاستفسار</button></div>
 <footer class="developer-credit"><span class="credit-pair"><span class="developer-label"><span class="developer-icon" aria-hidden="true">✦</span> تصميم وبرمجة الاستراحة :</span></span><strong>م/ أبو عبيدة محمد النظاري</strong><a href="https://wa.me/967777824918" target="_blank" rel="noopener noreferrer" aria-label="تواصل عبر واتساب على الرقم 777824918"><span class="whatsapp-mark" aria-hidden="true">◉</span><bdi dir="ltr">777824918</bdi></a></footer>
 <script>
 const defaultCustomerSettings={showCatalog:true,showContinueWatching:true,showAudio:true,showBooks:true,showApps:true,showContact:true,showWelcome:true,showAnnouncement:true,showDownloads:true,showImageAds:true};
@@ -1102,9 +1139,12 @@ async function loadBrandProfile(){
 }
 document.querySelector('#catalogBack').addEventListener('click',goCatalogBack);
 function showCustomerView(view){
- const home=view==='home',homeView=document.querySelector('#homeView'),contactView=document.querySelector('#contactView');
- homeView.hidden=!home;contactView.hidden=home;
- const contactNav=document.querySelector('#contactNav');if(contactNav){contactNav.classList.toggle('active',!home);contactNav.setAttribute('aria-pressed',String(!home));}
+ const home=view==='home',contact=view==='contact',live=view==='live';
+ const homeView=document.querySelector('#homeView'),contactView=document.querySelector('#contactView'),liveView=document.querySelector('#liveView');
+ if(!live)stopLivePlayback();
+ homeView.hidden=!home;contactView.hidden=!contact;liveView.hidden=!live;
+ const contactNav=document.querySelector('#contactNav');if(contactNav){contactNav.classList.toggle('active',contact);contactNav.setAttribute('aria-pressed',String(contact));}
+ const liveNav=document.querySelector('#liveNav');if(liveNav){liveNav.classList.toggle('active',live);liveNav.setAttribute('aria-pressed',String(live));}
  const homeNav=document.querySelector('#homeNav');if(homeNav)homeNav.hidden=home&&catalogPage.type==='home';
  document.querySelector('#customerAds').hidden=!home||customerSettings.showImageAds===false||customerAdItems.length===0;
  const announcement=document.querySelector('#announcementBanner');if(announcement)announcement.hidden=!home||customerSettings.showAnnouncement===false||announcement.dataset.active!=='true';
@@ -1128,8 +1168,115 @@ function goCatalogHome(){
 }
 function openCustomerContact(){goCatalogHome();document.querySelector('#sharedAudioPlayer')?.pause();showCustomerView('contact');}
 document.querySelector('#contactNav').addEventListener('click',openCustomerContact);
+document.querySelector('#liveNav').addEventListener('click',openCustomerLive);
+async function openCustomerLive(){
+ document.querySelector('#sharedAudioPlayer')?.pause();
+ showCustomerView('live');
+ await loadLiveChannels();
+}
+let liveHlsInstance=null;
+let liveHlsLoader=null;
+function loadHlsLibrary(){
+ if(window.Hls)return Promise.resolve(window.Hls);
+ if(liveHlsLoader)return liveHlsLoader;
+ liveHlsLoader=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js';
+  script.async=true;script.onload=()=>window.Hls?resolve(window.Hls):reject(new Error('لم يتم تحميل مشغل HLS.'));
+  script.onerror=()=>reject(new Error('تعذر تحميل دعم HLS. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.'));
+  document.head.append(script);
+ });
+ return liveHlsLoader;
+}
+function stopLivePlayback(){
+ const video=document.querySelector('#livePlayer');
+ if(liveHlsInstance){liveHlsInstance.destroy();liveHlsInstance=null;}
+ if(video){video.pause();video.removeAttribute('src');video.load();}
+ const panel=document.querySelector('#livePlayerPanel');if(panel)panel.hidden=true;
+}
+let liveChannelsCache=[];
+let liveNavigationLevel='categories';
+let liveSelectedCategory='';
+function renderLiveCategories(){
+ const categories=[...new Set(liveChannelsCache.map(x=>(x.category||'عام').trim()||'عام'))].sort((a,b)=>a.localeCompare(b,'ar'));
+ const grid=document.querySelector('#liveCategoryList'),channels=document.querySelector('#liveChannelsList');
+ grid.replaceChildren();channels.hidden=true;grid.hidden=false;
+ document.querySelector('#livePlayerPanel').hidden=true;
+ document.querySelector('#liveBackButton').hidden=true;
+ document.querySelector('#liveStreamMessage').textContent='اختر القسم لعرض القنوات الموجودة بداخله.';
+ for(const category of categories){
+  const count=liveChannelsCache.filter(x=>(x.category||'عام').trim()===category).length;
+  const card=document.createElement('button');card.type='button';card.className='live-category-card';
+  const icon=document.createElement('span');icon.className='live-category-icon';icon.textContent='▤';
+  const title=document.createElement('strong');title.textContent=category;
+  const meta=document.createElement('small');meta.textContent=count+' قناة';
+  const arrow=document.createElement('span');arrow.className='live-category-arrow';arrow.textContent='←';
+  card.append(icon,title,meta,arrow);card.addEventListener('click',()=>renderLiveCategoryChannels(category));grid.append(card);
+ }
+ liveNavigationLevel='categories';
+}
+function renderLiveCategoryChannels(category){
+ liveSelectedCategory=category;liveNavigationLevel='channels';
+ const rows=liveChannelsCache.filter(x=>(x.category||'عام').trim()===category);
+ const grid=document.querySelector('#liveChannelsList');
+ document.querySelector('#liveCategoryList').hidden=true;grid.hidden=false;grid.replaceChildren();
+ document.querySelector('#livePlayerPanel').hidden=true;
+ document.querySelector('#liveBackButton').hidden=false;
+ document.querySelector('#liveStreamMessage').textContent='قسم '+category+' — اختر القناة للمشاهدة.';
+ for(const channel of rows){
+  const card=document.createElement('button');card.type='button';card.className='live-channel-card';
+  if(channel.logoUrl){const logo=document.createElement('img');logo.src=channel.logoUrl;logo.alt='';logo.loading='lazy';card.append(logo);}
+  else{const logo=document.createElement('span');logo.className='live-channel-placeholder';logo.textContent='▶';card.append(logo);}
+  const copy=document.createElement('span');copy.className='live-channel-copy';
+  const name=document.createElement('strong');name.textContent=channel.name||'قناة';
+  const meta=document.createElement('small');meta.textContent='مشاهدة البث';
+  copy.append(name,meta);const arrow=document.createElement('span');arrow.className='live-category-arrow';arrow.textContent='←';
+  card.append(copy,arrow);card.addEventListener('click',()=>playLiveChannel(channel));grid.append(card);
+ }
+}
+async function playLiveChannel(channel){
+ const video=document.querySelector('#livePlayer'),hint=document.querySelector('#livePlaybackHint');
+ stopLivePlayback();liveNavigationLevel='player';
+ document.querySelector('#liveCategoryList').hidden=true;document.querySelector('#liveChannelsList').hidden=true;
+ document.querySelector('#liveBackButton').hidden=false;
+ document.querySelector('#livePlayerPanel').hidden=false;
+ document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
+ document.querySelector('#liveStreamMessage').textContent='القسم: '+(channel.category||'عام');
+ video.hidden=false;
+ const relayUrl='/live-relay/'+encodeURIComponent(channel.id)+'/index.m3u8';
+ if(!video.canPlayType('application/vnd.apple.mpegurl')){
+  try{
+   const Hls=await loadHlsLibrary();
+   if(!Hls.isSupported())throw new Error('هذا المتصفح لا يدعم تشغيل البث المحلي HLS.');
+   liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
+   liveHlsInstance.loadSource(relayUrl);liveHlsInstance.attachMedia(video);
+   liveHlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)hint.textContent='تعذر تشغيل البث المحلي. تحقق من FFmpeg واتصال جهاز الإدارة بمصدر القناة.';});
+   hint.textContent='جارٍ سحب البث مرة واحدة إلى جهاز الإدارة ثم توزيعه محلياً...';
+  }catch(error){hint.textContent=error.message||'تعذر تجهيز البث المحلي.';}
+ }else{
+  video.src=relayUrl;video.load();
+  hint.textContent='جارٍ الاتصال بالبث المحلي...';
+  video.onerror=()=>{hint.textContent='تعذر تشغيل البث المحلي. تحقق من FFmpeg ومصدر القناة.';};
+ }
+ try{await video.play();}catch{}
+}
+async function loadLiveChannels(){
+ const message=document.querySelector('#liveStreamMessage');
+ stopLivePlayback();message.textContent='جارٍ تحميل أقسام البث...';
+ document.querySelector('#liveCategoryList').replaceChildren();document.querySelector('#liveChannelsList').replaceChildren();
+ try{
+  const response=await fetch('/api/live-channels');if(!response.ok)throw new Error('تعذر تحميل قائمة القنوات.');
+  const channels=await response.json();
+  liveChannelsCache=Array.isArray(channels)?channels:[];
+  if(!liveChannelsCache.length){message.textContent='لا توجد قنوات بث مباشر مفعلة حالياً.';document.querySelector('#liveCategoryList').hidden=true;return;}
+  renderLiveCategories();
+ }catch(error){message.textContent=error.message||'تعذر تحميل القنوات.';}
+}
+document.querySelector('#liveBackButton').addEventListener('click',()=>{
+ if(liveNavigationLevel==='player'){stopLivePlayback();renderLiveCategoryChannels(liveSelectedCategory);}
+ else if(liveNavigationLevel==='channels'){renderLiveCategories();}
+});
 document.querySelector('#contactCta').addEventListener('click',openCustomerContact);
-document.querySelector('#updatesCta').addEventListener('click',()=>showAppToast('سيتم توفير خدمة التحديثات قريباً.','info'));
 document.querySelector('#homeNav').addEventListener('click',()=>{showCustomerView('home');goCatalogHome();});
 document.querySelector('#continueNav').addEventListener('click',()=>{activeMediaKind='all';document.querySelectorAll('.media-tab').forEach(x=>x.classList.remove('active'));document.querySelector('#mediaLibrary').hidden=true;showCustomerView('home');document.querySelector('#catalogView').hidden=false;navigateCatalog({type:'continue',title:'متابعة المشاهدة'});});
 document.querySelectorAll('.media-tab').forEach(button=>button.addEventListener('click',()=>{

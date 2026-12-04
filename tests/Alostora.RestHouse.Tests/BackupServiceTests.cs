@@ -16,7 +16,7 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
-    public void BackupAndRestorePreserveLocalBrandingAnnouncementsAndCustomerPageSettings()
+    public void BackupAndRestorePreserveLocalBrandingAnnouncementsCustomerPageSettingsAndLiveChannels()
     {
         var database = Path.Combine(_root, "resthouse.db");
         using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database }.ToString()))
@@ -37,6 +37,7 @@ public sealed class BackupServiceTests : IDisposable
         Directory.CreateDirectory(adImages);
         File.WriteAllBytes(Path.Combine(adImages, "sample.png"), new byte[] { 1, 2, 3 });
         File.WriteAllText(Path.Combine(_root, "download-speed-settings.json"), "{\"LimitMbps\":6}");
+        File.WriteAllText(Path.Combine(_root, "live-channels.json"), "[{\"Id\":\"channel-1\",\"Name\":\"قناة الاختبار\"}]");
         var archive = Path.Combine(_root, "Backups", "test.zip");
         BackupService.CreateArchive(database, posters, archive);
 
@@ -47,6 +48,7 @@ public sealed class BackupServiceTests : IDisposable
             Assert.Contains(zip.Entries, x => x.FullName == "customer-page-settings.json");
             Assert.Contains(zip.Entries, x => x.FullName == "download-speed-settings.json");
             Assert.Contains(zip.Entries, x => x.FullName == "customer-ads.json");
+            Assert.Contains(zip.Entries, x => x.FullName == "live-channels.json");
             Assert.Contains(zip.Entries, x => x.FullName == "posters/customer-ads/sample.png");
             var manifest = zip.GetEntry("backup-info.txt");
             Assert.NotNull(manifest);
@@ -54,6 +56,7 @@ public sealed class BackupServiceTests : IDisposable
             var manifestText = reader.ReadToEnd();
             Assert.Contains("Original media files (videos, audio, books, and apps) are not included", manifestText);
             Assert.Contains("customer page visibility settings", manifestText);
+            Assert.Contains("live TV channel settings", manifestText);
         }
 
         File.WriteAllText(Path.Combine(_root, "profile.json"), "{\"RestHouseName\":\"بعد النسخة\"}");
@@ -61,6 +64,7 @@ public sealed class BackupServiceTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "customer-page-settings.json"), "{\"ShowApps\":true}");
         File.WriteAllText(Path.Combine(_root, "customer-ads.json"), "[{\"Id\":\"before-restore\"}]");
         File.WriteAllText(Path.Combine(_root, "download-speed-settings.json"), "{\"LimitMbps\":12}");
+        File.WriteAllText(Path.Combine(_root, "live-channels.json"), "[]");
         BackupService.RestoreArchive(database, posters, archive, _root);
 
         Assert.Contains("قبل النسخة", File.ReadAllText(Path.Combine(_root, "profile.json")));
@@ -69,6 +73,7 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal("[]", File.ReadAllText(Path.Combine(_root, "customer-ads.json")));
         Assert.True(File.Exists(Path.Combine(posters, "customer-ads", "sample.png")));
         Assert.Contains("\"LimitMbps\":6", File.ReadAllText(Path.Combine(_root, "download-speed-settings.json")));
+        Assert.Contains("قناة الاختبار", File.ReadAllText(Path.Combine(_root, "live-channels.json")));
     }
 
     public void Dispose()

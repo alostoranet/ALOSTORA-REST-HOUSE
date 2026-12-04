@@ -28,6 +28,85 @@ public sealed record RelinkEpisodeRequest(string VideoId);
 public sealed record UpdateEpisodeRequest(int EpisodeNumber, string? Title);
 public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
 
+public sealed record LiveChannelRequest(string? Id, string? Name, string? Category, string? Url, string? LogoUrl, bool Enabled = true);
+public sealed record LiveChannel(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
+public sealed record LivePlaylistImportRequest(string? Content);
+public sealed record LivePlaylistImportResult(int Imported, int Skipped, string[] Categories);
+
+public sealed class LiveChannelService
+{
+ private readonly string _path;
+ private readonly object _gate = new();
+ public LiveChannelService(string root) { _path=Path.Combine(root,"live-channels.json"); }
+ public LiveChannel[] List(bool enabledOnly=false)
+ {
+  lock(_gate)
+  {
+   try { var rows=ReadRows(); return (enabledOnly?rows.Where(x=>x.Enabled):rows).OrderBy(x=>x.Category).ThenBy(x=>x.Name).ToArray(); }
+   catch { return Array.Empty<LiveChannel>(); }
+  }
+ }
+ public LiveChannel Save(LiveChannelRequest request)
+ {
+  var name=(request.Name??"").Trim(); var category=(request.Category??"عام").Trim(); var url=(request.Url??"").Trim(); var logo=(request.LogoUrl??"").Trim();
+  if(name.Length is <1 or >100) throw new ArgumentException("اسم القناة مطلوب وبحد أقصى 100 حرف.");
+  if(category.Length is <1 or >60) throw new ArgumentException("التصنيف مطلوب وبحد أقصى 60 حرفاً.");
+  if(url.Length is <1 or >2048) throw new ArgumentException("رابط القناة مطلوب وبحد أقصى 2048 حرفاً.");
+  if(!url.Contains("://",StringComparison.Ordinal)) url="https://"+url;
+  if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https" or "rtsp" or "rtmp" or "rtmps" or "rtmpe" or "udp" or "rtp" or "srt" or "rist" or "mms" or "tcp")||string.IsNullOrWhiteSpace(uri.Host)) throw new ArgumentException("مصدر القناة غير صالح. الصيغ المدعومة تشمل HTTP/HTTPS وRTSP وRTMP وUDP وSRT وRTP.");
+  if(logo.Length>2048) throw new ArgumentException("رابط الشعار غير صالح.");
+  if(logo.Length>0 && (!Uri.TryCreate(logo,UriKind.Absolute,out var logoUri)||logoUri.Scheme is not ("http" or "https"))) throw new ArgumentException("رابط الشعار يجب أن يكون HTTP أو HTTPS صالحاً.");
+  lock(_gate)
+  {
+   var rows=ReadRows(); var id=string.IsNullOrWhiteSpace(request.Id)?Guid.NewGuid().ToString("N"):request.Id.Trim();
+   var item=new LiveChannel(id,name,category,uri.AbsoluteUri,logo.Length==0?null:logo,request.Enabled,DateTime.UtcNow);
+   WriteRows(rows.Where(x=>x.Id!=id).Append(item).ToArray()); return item;
+  }
+ }
+ public LivePlaylistImportResult ImportM3u(string? content)
+ {
+  if(string.IsNullOrWhiteSpace(content)) throw new ArgumentException("ملف قائمة القنوات فارغ.");
+  if(content.Length>5*1024*1024) throw new ArgumentException("حجم قائمة القنوات يتجاوز الحد المسموح (5 ميجابايت).");
+  var imported=0; var skipped=0; string? extinf=null;
+  var categories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var existing=List().Select(x=>x.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
+  foreach(var raw in content.Split((char)10,StringSplitOptions.RemoveEmptyEntries))
+  {
+   var line=raw.Trim();
+   if(line.Length==0) continue;
+   if(line.StartsWith("#EXTINF:",StringComparison.OrdinalIgnoreCase)) { extinf=line; continue; }
+   if(line.StartsWith("#",StringComparison.Ordinal)) continue;
+   if(extinf is null) { skipped++; continue; }
+   var comma=extinf.IndexOf(',');
+   var displayName=comma>=0?extinf[(comma+1)..].Trim():"";
+   var nameMatch=Regex.Match(extinf,@"(?:^| )tvg-name=""([^""]*)""",RegexOptions.IgnoreCase);
+   var logoMatch=Regex.Match(extinf,@"(?:^| )tvg-logo=""([^""]*)""",RegexOptions.IgnoreCase);
+   var groupMatch=Regex.Match(extinf,@"(?:^| )group-title=""([^""]*)""",RegexOptions.IgnoreCase);
+   var name=string.IsNullOrWhiteSpace(displayName)?nameMatch.Groups[1].Value.Trim():displayName;
+   if(string.IsNullOrWhiteSpace(name)) name=nameMatch.Groups[1].Value.Trim();
+   if(string.IsNullOrWhiteSpace(name)) name="قناة مستوردة "+(imported+1);
+   var category=groupMatch.Success&&!string.IsNullOrWhiteSpace(groupMatch.Groups[1].Value)?groupMatch.Groups[1].Value.Trim():"عام";
+   var logo=logoMatch.Success?logoMatch.Groups[1].Value.Trim():null;
+   try
+   {
+    if(existing.Contains(line)) { skipped++; extinf=null; continue; }
+    var saved=Save(new LiveChannelRequest(null,name,category,line,logo,true));
+    existing.Add(saved.Url); categories.Add(saved.Category); imported++;
+   }
+   catch(ArgumentException) { skipped++; }
+   extinf=null;
+  }
+  if(imported==0 && skipped==0) throw new ArgumentException("لم يتم العثور على روابط قنوات في ملف M3U. تأكد أن الملف يحتوي على أسطر #EXTINF وروابط بث مباشرة.");
+  return new LivePlaylistImportResult(imported,skipped,categories.OrderBy(x=>x).ToArray());
+ }
+ public bool Delete(string id)
+ {
+  lock(_gate) { var rows=ReadRows(); var next=rows.Where(x=>x.Id!=id).ToArray(); if(next.Length==rows.Length)return false; WriteRows(next); return true; }
+ }
+ private LiveChannel[] ReadRows() => File.Exists(_path)?JsonSerializer.Deserialize<LiveChannel[]>(File.ReadAllText(_path))??Array.Empty<LiveChannel>():Array.Empty<LiveChannel>();
+ private void WriteRows(LiveChannel[] rows) => File.WriteAllText(_path,JsonSerializer.Serialize(rows,new JsonSerializerOptions{WriteIndented=true}));
+}
+
 public partial class App : Application
 {
  private WebApplication? _server;
@@ -67,7 +146,8 @@ public partial class App : Application
    var supabasePublishableKey=Environment.GetEnvironmentVariable("ALOSTORA_SUPABASE_PUBLISHABLE_KEY")??"sb_publishable_IVA_HybnOmyw0bp-tkJfpw_5VyYr1aV";
    var libraryService = new LibraryService(library,Path.Combine(root,"resthouse.db"));
    builder.Services.AddSingleton(libraryService);
-   builder.Services.AddSingleton(new MediaConversionService(libraryService,settings.FfmpegPath,Path.Combine(root,"TranscodeCache")));
+   var mediaConversionService = new MediaConversionService(libraryService,settings.FfmpegPath,Path.Combine(root,"TranscodeCache"));
+   builder.Services.AddSingleton(mediaConversionService);
    builder.Services.AddSingleton(new WatchProgressService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new VideoMetadataService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new MultiMediaLibraryService(library,Path.Combine(root,"resthouse.db")));
@@ -77,6 +157,11 @@ public partial class App : Application
    builder.Services.AddSingleton(new CatalogCategoryService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new CustomerMessageService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new RestHouseProfileService(root));
+   var liveChannelService = new LiveChannelService(root);
+   builder.Services.AddSingleton(liveChannelService);
+   var liveRelayService = new LiveRelayService(root,liveChannelService,mediaConversionService);
+   builder.Services.AddSingleton(liveRelayService);
+   builder.Services.AddHostedService(provider=>provider.GetRequiredService<LiveRelayService>());
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
@@ -578,6 +663,51 @@ public partial class App : Application
      _=>"application/octet-stream"
     };
     return Results.File(path,contentType,enableRangeProcessing:contentType.StartsWith("audio/",StringComparison.Ordinal));
+   });
+   _server.MapGet("/api/live-channels",(LiveChannelService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,category=x.Category,logoUrl=x.LogoUrl})));
+   _server.MapGet("/live-relay/{channelId}/index.m3u8",async (HttpContext c,string channelId,LiveRelayService relay)=>
+   {
+    try
+    {
+     var path=await relay.GetPlaylistPathAsync(channelId,c.RequestAborted);
+     c.Response.Headers.CacheControl="no-store";
+     return Results.File(path,"application/vnd.apple.mpegurl");
+    }
+    catch(FileNotFoundException){return Results.NotFound();}
+    catch(OperationCanceledException) when(c.RequestAborted.IsCancellationRequested){return Results.StatusCode(499);}
+    catch(Exception ex){return Results.Problem(ex.Message,statusCode:503);}
+   });
+   _server.MapGet("/live-relay/{channelId}/{fileName}",(HttpContext c,string channelId,string fileName,LiveRelayService relay)=>
+   {
+    var path=relay.ResolveSegmentPath(channelId,fileName);
+    if(path is null)return Results.NotFound();
+    c.Response.Headers.CacheControl="public,max-age=60";
+    return Results.File(path,"video/mp2t");
+   });
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveChannelService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapPost("/api/admin/live-channels",async (HttpContext c,LiveChannelRequest request,LiveChannelService live,LiveRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try
+    {
+     var saved=live.Save(request);
+     await relay.StopChannelAsync(saved.Id);
+     return Results.Ok(saved);
+    }
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+   });
+   _server.MapPost("/api/admin/live-channels/import",(HttpContext c,LivePlaylistImportRequest request,LiveChannelService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try { return Results.Ok(live.ImportM3u(request.Content)); }
+    catch(ArgumentException ex) { return Results.BadRequest(new{error=ex.Message}); }
+   });
+   _server.MapDelete("/api/admin/live-channels/{id}",async (HttpContext c,string id,LiveChannelService live,LiveRelayService relay)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    var deleted=live.Delete(id);
+    if(deleted)await relay.StopChannelAsync(id);
+    return deleted?Results.Ok(new{deleted=true}):Results.NotFound();
    });
    _server.MapGet("/api/library",(HttpContext c,LibraryService svc,VideoMetadataService meta,SeriesCatalogService catalog,CatalogCategoryService categories,PublicCatalogAccessService publicCatalog,WatchProgressService watchProgress)=>
    {
