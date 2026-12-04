@@ -2,7 +2,7 @@ name: Build Windows application
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/live-tv-restart-20261106]
   pull_request:
     branches: [main]
   workflow_dispatch:
