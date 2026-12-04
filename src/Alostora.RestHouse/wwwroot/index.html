@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>استراحة الأسطورة نت</title>
+<title>استراحة الأسطورة نت</title><script src="/vendor/hls.min.js"></script>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0c1727;color:#f5f7fb;font-family:Tahoma,Arial}
 header{background:#142d4a;padding:25px 5%;border-bottom:3px solid #c93640}h1{margin:0;font-size:27px}header p{color:#d4e3f1;margin:8px 0 0}.brand-bar{display:flex;align-items:center;gap:14px;min-height:62px}.brand-logo{width:64px;height:64px;object-fit:contain;border-radius:12px;background:#fff;padding:4px}.brand-logo[hidden]{display:none!important}
@@ -508,13 +508,40 @@ async function loadBrandProfile(){
  }catch{}
 }
 document.querySelector('#catalogBack').addEventListener('click',goCatalogBack);
+let liveHlsInstance=null;
+function stopLivePlayback(){
+ const video=document.querySelector('#livePlayer');
+ if(liveHlsInstance){liveHlsInstance.destroy();liveHlsInstance=null;}
+ video.pause();video.removeAttribute('src');video.load();
+}
 async function playLiveChannel(channel){
  const video=document.querySelector('#livePlayer'),frame=document.querySelector('#liveFrame'),link=document.querySelector('#liveOpenLink');
- video.pause();video.hidden=true;video.removeAttribute('src');video.load();frame.style.display='none';frame.removeAttribute('src');
+ stopLivePlayback();frame.style.display='none';frame.removeAttribute('src');link.hidden=true;link.removeAttribute('href');
  document.querySelector('#liveNowTitle').textContent=channel.name||'البث المباشر';
- document.querySelector('#livePlaybackHint').textContent='إذا لم يبدأ التشغيل، استخدم فتح الرابط مباشرة أو تحقق من توافق صيغة البث مع المتصفح.';
- link.href=channel.url;link.hidden=false;video.hidden=false;video.src=channel.url;video.load();
- video.onerror=()=>{document.querySelector('#livePlaybackHint').textContent='تعذر تشغيل الصيغة داخل مشغل المتصفح. يمكنك فتح الرابط مباشرة؛ قد تتطلب بعض روابط M3U8 مشغلاً يدعم HLS.';};
+ const hint=document.querySelector('#livePlaybackHint');
+ hint.textContent='جارٍ تجهيز البث داخل المتصفح...';
+ if(!channel.url||!/^https?:\\/\\//i.test(channel.url)){hint.textContent='رابط القناة غير صالح. يجب أن يبدأ بـ http:// أو https://';return;}
+ video.hidden=false;
+ video.onerror=()=>{hint.textContent='تعذر تشغيل البث. تحقق من رابط القائمة وملفات المقاطع وترويسات CORS وترميز الفيديو والصوت.';};
+ if(/\\.m3u8(?:$|[?#])/i.test(channel.url)){
+  if(window.Hls&&Hls.isSupported()){
+   liveHlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});
+   liveHlsInstance.on(Hls.Events.ERROR,(_event,data)=>{
+    if(!data.fatal)return;
+    if(data.type===Hls.ErrorTypes.NETWORK_ERROR){hint.textContent='تعذر تحميل قائمة HLS أو أحد المقاطع. قد يمنع الخادم طلبات CORS أو يكون الرابط غير متاح.';liveHlsInstance?.startLoad();return;}
+    if(data.type===Hls.ErrorTypes.MEDIA_ERROR){hint.textContent='حدث خطأ في فك ترميز الصوت أو الفيديو؛ نحاول استعادة المشغل...';liveHlsInstance?.recoverMediaError();return;}
+    hint.textContent='تعذر تشغيل بث HLS في هذا المتصفح. راجع صيغة الترميز وسلامة قائمة البث.';stopLivePlayback();
+   });
+   liveHlsInstance.loadSource(channel.url);liveHlsInstance.attachMedia(video);
+   hint.textContent='تم تحميل مشغل HLS المحلي. اضغط تشغيل إذا لم يبدأ تلقائياً.';
+   return;
+  }
+  if(video.canPlayType('application/vnd.apple.mpegurl')){
+   video.src=channel.url;video.load();hint.textContent='يستخدم المتصفح دعم HLS المدمج. اضغط تشغيل لبدء المشاهدة.';return;
+  }
+  hint.textContent='هذا المتصفح لا يدعم HLS ولا يتوفر محرك MediaSource متوافق.';return;
+ }
+ video.src=channel.url;video.load();hint.textContent='تم تحميل رابط الفيديو. اضغط تشغيل لبدء المشاهدة.';
 }
 async function loadLiveStream(){
  const message=document.querySelector('#liveStreamMessage'),list=document.querySelector('#liveChannelsList'),video=document.querySelector('#livePlayer'),frame=document.querySelector('#liveFrame'),link=document.querySelector('#liveOpenLink');
