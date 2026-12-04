@@ -446,14 +446,15 @@
 <TabItem Header="📡 البث المباشر">
 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
 <TextBlock Text="إدارة قنوات البث المباشر" FontSize="20" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
-<TextBlock Text="أضف قنوات البث بشكل مستقل عن مكتبة الأفلام والمسلسلات. كل قناة لها اسم وتصنيف ورابط وشعار، ويمكن التحكم في ظهورها للعملاء." TextWrapping="Wrap" Foreground="#526174" Margin="0,0,0,12"/>
+<TextBlock Text="أضف مصدر القناة مرة واحدة. يسحب جهاز الإدارة البث من المصدر مرة واحدة عبر FFmpeg ثم يعيد توزيعه كبث HLS محلي لجميع العملاء؛ فلا يتصل كل عميل بمصدر الإنترنت بشكل مستقل." TextWrapping="Wrap" Foreground="#526174" Margin="0,0,0,8"/>
+<Border Background="#E8F4ED" CornerRadius="8" Padding="10" Margin="0,0,0,12"><TextBlock Text="يدعم مصادر HTTP/HTTPS مثل M3U8 وMP4 وTS، وكذلك RTSP وRTMP وUDP وSRT وRTP بحسب دعم نسخة FFmpeg. يلزم إعداد FFmpeg وFFprobe في إعدادات البرنامج." TextWrapping="Wrap" Foreground="#176B3A"/></Border>
 <Border Background="#F3F6FA" BorderBrush="#D7E0EA" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12"><StackPanel>
 <TextBlock Text="بيانات القناة" FontWeight="Bold" FontSize="16" Foreground="#142D4A" Margin="0,0,0,10"/>
 <TextBox x:Name="LiveChannelIdBox" Visibility="Collapsed"/>
 <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
 <StackPanel Grid.Column="0" Margin="0,0,6,8"><TextBlock Text="اسم القناة"/><TextBox x:Name="LiveChannelNameBox" Padding="9" Margin="0,4,0,0"/></StackPanel>
 <StackPanel Grid.Column="1" Margin="6,0,0,8"><TextBlock Text="التصنيف"/><TextBox x:Name="LiveChannelCategoryBox" Padding="9" Margin="0,4,0,0" Text="عام"/></StackPanel></Grid>
-<TextBlock Text="رابط البث (HTTP / HTTPS / M3U8 / MP4)" FontWeight="SemiBold"/>
+<TextBlock Text="رابط مصدر البث (M3U8 / MP4 / TS / RTSP / RTMP / UDP / SRT)" FontWeight="SemiBold"/>
 <TextBox x:Name="LiveChannelUrlBox" Padding="9" Margin="0,4,0,8" FlowDirection="LeftToRight"/>
 <TextBlock Text="رابط الشعار (اختياري)" FontWeight="SemiBold"/>
 <TextBox x:Name="LiveChannelLogoBox" Padding="9" Margin="0,4,0,8" FlowDirection="LeftToRight"/>
