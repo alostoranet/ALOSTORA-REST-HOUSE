@@ -308,7 +308,7 @@ public partial class MainWindow : Window
         try
         {
             LiveStreamStatusText.Text = "جارٍ اختبار الاتصال بالرابط (مهلة 5 ثوانٍ)...";
-            var response = await _http.PostAsJsonAsync("/api/admin/live-stream/test", new { url = value });
+            var response = await _http.PostAsJsonAsync("/api/admin/live-channels/test", new { url = value });
             var result = await response.Content.ReadFromJsonAsync<LiveStreamTestResult>();
             LiveStreamStatusText.Text = result?.Message ?? "انتهى الاختبار دون نتيجة واضحة.";
         }
