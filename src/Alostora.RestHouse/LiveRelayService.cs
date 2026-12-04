@@ -76,16 +76,17 @@ public sealed class LiveRelayService : IDisposable
                     CreateNoWindow = true,
                     WorkingDirectory = relay.Directory
                 };
-                foreach (var arg in new[] { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y",
-                    "-i", channel.Url, "-map", "0:v:0?", "-map", "0:a:0?",
-                    "-c:v", copy ? "copy" : "libx264",
-                    "-preset", "veryfast", "-crf", "23",
-                    "-c:a", copy ? "copy" : "aac",
-                    "-b:a", "128k", "-f", "hls", "-hls_time", "4",
-                    "-hls_list_size", "8", "-hls_flags", "delete_segments+append_list+independent_segments",
-                    "-hls_segment_filename", "segment_%06d.ts",
-                    Path.Combine(relay.Directory, "index.m3u8") })
-                    start.ArgumentList.Add(arg);
+                var argumentsList = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y",
+                    "-i", channel.Url, "-map", "0:v:0?", "-map", "0:a:0?" };
+                if (copy)
+                    argumentsList.AddRange(new[] { "-c:v", "copy", "-c:a", "copy" });
+                else
+                    argumentsList.AddRange(new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                        "-c:a", "aac", "-b:a", "128k" });
+                argumentsList.AddRange(new[] { "-f", "hls", "-hls_time", "4", "-hls_list_size", "8",
+                    "-hls_flags", "delete_segments+append_list+independent_segments",
+                    "-hls_segment_filename", "segment_%06d.ts", Path.Combine(relay.Directory, "index.m3u8") });
+                foreach (var arg in argumentsList) start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
                 process.ErrorDataReceived += (_, e) =>
