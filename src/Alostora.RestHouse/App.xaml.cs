@@ -26,11 +26,15 @@ public sealed record RelinkEpisodeRequest(string VideoId);
 public sealed record UpdateEpisodeRequest(int EpisodeNumber, string? Title);
 public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
 public sealed record LiveStreamSettingsRequest(string? Url);
+public sealed record LiveChannelRequest(string? Id, string? Name, string? Category, string? Url, string? LogoUrl, bool Enabled = true);
+public sealed record LiveChannel(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
 
 public sealed class LiveStreamSettingsService
 {
  private readonly string _path;
- public LiveStreamSettingsService(string root) => _path=Path.Combine(root,"live-stream.json");
+ private readonly string _channelsPath;
+ private readonly object _gate = new();
+ public LiveStreamSettingsService(string root) { _path=Path.Combine(root,"live-stream.json"); _channelsPath=Path.Combine(root,"live-channels.json"); }
  public string? Load()
  {
   try { if(!File.Exists(_path)) return null; using var doc=JsonDocument.Parse(File.ReadAllText(_path)); return doc.RootElement.TryGetProperty("url",out var url)?url.GetString():null; }
@@ -38,6 +42,42 @@ public sealed class LiveStreamSettingsService
  }
  public void Save(string url) => File.WriteAllText(_path,JsonSerializer.Serialize(new { url }));
  public void Clear() { if(File.Exists(_path)) File.Delete(_path); }
+ public LiveChannel[] List(bool enabledOnly=false)
+ {
+  lock(_gate)
+  {
+   try
+   {
+    var rows=File.Exists(_channelsPath)?JsonSerializer.Deserialize<LiveChannel[]>(File.ReadAllText(_channelsPath))??Array.Empty<LiveChannel>():Array.Empty<LiveChannel>();
+    if(rows.Length==0 && !string.IsNullOrWhiteSpace(Load()))
+    {
+     var legacy=new LiveChannel("legacy-live-stream","البث المباشر","عام",Load()!,null,true,DateTime.UtcNow);
+     rows=new[]{legacy}; SaveChannels(rows);
+    }
+    return (enabledOnly?rows.Where(x=>x.Enabled):rows).OrderBy(x=>x.Category).ThenBy(x=>x.Name).ToArray();
+   }
+   catch { return Array.Empty<LiveChannel>(); }
+  }
+ }
+ public LiveChannel SaveChannel(LiveChannelRequest request)
+ {
+  var name=(request.Name??"").Trim(); var category=(request.Category??"عام").Trim(); var url=(request.Url??"").Trim(); var logo=(request.LogoUrl??"").Trim();
+  if(name.Length is <1 or >100) throw new ArgumentException("اسم القناة مطلوب وبحد أقصى 100 حرف.");
+  if(category.Length is <1 or >60) throw new ArgumentException("التصنيف مطلوب وبحد أقصى 60 حرفاً.");
+  if(url.Length is <1 or >2048) throw new ArgumentException("رابط القناة مطلوب وبحد أقصى 2048 حرفاً.");
+  if(!url.Contains("://",StringComparison.Ordinal)) url="http://"+url;
+  if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https")||string.IsNullOrWhiteSpace(uri.Host)) throw new ArgumentException("رابط القناة يجب أن يكون HTTP أو HTTPS صالحاً.");
+  if(logo.Length>2048 || (logo.Length>0 && !Uri.TryCreate(logo,UriKind.Absolute,out var logoUri) || logo.Length>0 && logoUri!.Scheme is not ("http" or "https"))) throw new ArgumentException("رابط الشعار غير صالح.");
+  lock(_gate)
+  {
+   var rows=List(); var id=string.IsNullOrWhiteSpace(request.Id)?Guid.NewGuid().ToString("N"):request.Id.Trim();
+   var channel=new LiveChannel(id,name,category,uri.AbsoluteUri,logo.Length==0?null:logo,request.Enabled,DateTime.UtcNow);
+   SaveChannels(rows.Where(x=>x.Id!=id).Append(channel).ToArray()); return channel;
+  }
+ }
+ public bool DeleteChannel(string id)
+ { lock(_gate) { var rows=List(); var next=rows.Where(x=>x.Id!=id).ToArray(); if(next.Length==rows.Length)return false; SaveChannels(next); return true; } }
+ private void SaveChannels(LiveChannel[] rows) => File.WriteAllText(_channelsPath,JsonSerializer.Serialize(rows,new JsonSerializerOptions{WriteIndented=true}));
 }
 
 public partial class App : Application
@@ -273,6 +313,16 @@ public partial class App : Application
    });
 
    _server.MapGet("/api/live-stream",(LiveStreamSettingsService live)=>Results.Ok(new{url=live.Load()}));
+   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true)));
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try{return Results.Ok(live.SaveChannel(request));}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+   });
+   _server.MapDelete("/api/admin/live-channels/{id}",(HttpContext c,string id,LiveStreamSettingsService live)=>
+   {if(!IsAdmin(c))return Results.NotFound();return live.DeleteChannel(id)?Results.Ok(new{deleted=true}):Results.NotFound();});
    _server.MapGet("/api/admin/live-stream",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(new{url=live.Load()}):Results.NotFound());
    _server.MapPost("/api/admin/live-stream",(HttpContext c,LiveStreamSettingsRequest request,LiveStreamSettingsService live)=>
    {
