@@ -62,7 +62,7 @@ public sealed class LiveChannelServiceTests : IDisposable
     public void AcceptsCommonFfmpegLiveSourceProtocols(string url)
     {
         var saved = _service.Save(new LiveChannelRequest(null, "قناة اختبار", "اختبار", url, null));
-        Assert.Equal(url, saved.Url);
+        Assert.Equal(new Uri(url).AbsoluteUri, saved.Url);
     }
 
     [Fact]
