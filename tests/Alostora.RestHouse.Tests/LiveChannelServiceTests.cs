@@ -48,7 +48,7 @@ public sealed class LiveChannelServiceTests : IDisposable
     [Fact]
     public void RejectsInvalidSchemesAndMissingNames()
     {
-        Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, "قناة", "عام", "javascript:alert(1)")));
+        Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, "قناة", "عام", "javascript:alert(1)", null)));
         Assert.Throws<ArgumentException>(() => _service.Save(new LiveChannelRequest(null, " ", "عام", "https://example.com/live.m3u8", null)));
     }
 
