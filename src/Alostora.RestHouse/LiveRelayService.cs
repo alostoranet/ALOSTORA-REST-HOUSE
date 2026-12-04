@@ -59,11 +59,6 @@ public sealed class LiveRelayService : BackgroundService
             state.LastAccessUtc = DateTime.UtcNow;
             if (state.Process is null || state.Process.HasExited)
             {
-                var existingPlaylist = Path.Combine(state.DirectoryPath, "index.m3u8");
-                var completedVod = false;
-                try { completedVod = File.Exists(existingPlaylist) && File.ReadAllText(existingPlaylist).Contains("#EXT-X-ENDLIST", StringComparison.Ordinal); } catch { }
-                if (!completedVod)
-                {
                 await StopProcessLockedAsync(state);
                 var tools = _media.GetToolStatus();
                 if (!tools.Available || string.IsNullOrWhiteSpace(tools.FfmpegPath) || !File.Exists(tools.FfmpegPath))
@@ -116,7 +111,6 @@ public sealed class LiveRelayService : BackgroundService
                 process.BeginErrorReadLine();
                 _ = process.StandardOutput.ReadToEndAsync();
                 state.Process = process;
-                }
             }
         }
         finally
