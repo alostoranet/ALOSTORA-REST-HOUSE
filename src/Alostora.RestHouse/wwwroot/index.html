@@ -441,7 +441,7 @@ button.secondary:hover,.watched-card button:hover,.download-remove:hover,.custom
  .new-arrivals-grid .catalog-card .catalog-card-badge{font-size:7px!important;padding:1px 4px!important}
 }
 </style></head><body>
-<header><div class="brand-bar"><img id="brandLogo" class="brand-logo" alt="شعار الاستراحة" hidden><div><h1 id="brandRestHouse">استراحة الأسطورة</h1><p id="brandNetwork">شبكة الأسطورة نت — مكتبة المشاهدة</p></div></div><nav class="customer-nav" aria-label="التنقل الرئيسي"><button id="homeNav" class="nav-button compact-top-nav" type="button" hidden>⌂ الرئيسية</button><button id="headerBackNav" class="nav-button compact-top-nav" type="button" hidden>رجوع</button><a id="liveBroadcastNav" class="nav-button compact-top-nav" href="#" target="_blank" rel="noopener noreferrer" hidden>▶ البث المباشر</a><button id="contactNav" class="nav-button compact-top-nav" type="button">✉ تواصل مع الإدارة</button><button id="continueNav" class="nav-button continue-nav" type="button" aria-label="فتح سجل مشاهداتك ومتابعة الفيديوهات"><span aria-hidden="true">▶</span> مشاهداتي</button></nav><div class="header-search"><label class="search-box" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="البحث في المكتبة" placeholder="ابحث عن فيلم أو مسلسل..."></label></div></header>
+<header><div class="brand-bar"><img id="brandLogo" class="brand-logo" alt="شعار الاستراحة" hidden><div><h1 id="brandRestHouse">استراحة الأسطورة</h1><p id="brandNetwork">شبكة الأسطورة نت — مكتبة المشاهدة</p></div></div><nav class="customer-nav" aria-label="التنقل الرئيسي"><button id="homeNav" class="nav-button compact-top-nav" type="button" hidden>⌂ الرئيسية</button><button id="headerBackNav" class="nav-button compact-top-nav" type="button" hidden>رجوع</button><a id="liveBroadcastNav" class="nav-button compact-top-nav" href="#" target="_blank" rel="noopener noreferrer" hidden>▶ البث المباشر</a><button id="localLiveNav" class="nav-button compact-top-nav" type="button" hidden>📡 البث المحلي</button><button id="contactNav" class="nav-button compact-top-nav" type="button">✉ تواصل مع الإدارة</button><button id="continueNav" class="nav-button continue-nav" type="button" aria-label="فتح سجل مشاهداتك ومتابعة الفيديوهات"><span aria-hidden="true">▶</span> مشاهداتي</button></nav><div class="header-search"><label class="search-box" for="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="البحث في المكتبة" placeholder="ابحث عن فيلم أو مسلسل..."></label></div></header>
 <div id="announcementBanner" class="announcement-banner" role="status" aria-live="polite" hidden><strong id="announcementTitle"></strong><p><span class="announcement-track"><span id="announcementMessage"></span><span class="announcement-copy" aria-hidden="true"></span></span></p></div>
 <section id="customerAds" class="customer-ads" aria-label="إعلانات الاستراحة" hidden>
  <div id="customerAdStage" class="customer-ad-stage"></div>
@@ -498,9 +498,19 @@ button.secondary:hover,.watched-card button:hover,.download-remove:hover,.custom
 <button id="customerMessageSend" type="submit">إرسال الرسالة للإدارة</button>
 </form>
 <p id="contactFeedback" role="status" aria-live="polite"></p>
-</section><div id="appToast" class="app-toast" role="status" aria-live="polite"></div></main>
+</section><div id="appToast" class="app-toast" role="status" aria-live="polite"></div><section id="localLiveView" class="catalog-player-page" hidden>
+ <div class="catalog-page-head"><button id="localLiveBack" class="catalog-back" type="button">رجوع</button><strong>البث التلفزيوني المحلي</strong></div>
+ <div id="localLiveChannels" class="catalog-grid" aria-label="القنوات المتاحة"></div>
+ <section id="localLivePlayerSection" hidden style="margin:15px 0;padding:16px;border:1px solid #34516a;border-radius:15px;background:#0d2032">
+  <h2 id="localLiveTitle">البث المباشر</h2>
+  <video id="localLivePlayer" controls playsinline autoplay style="display:block;width:100%;max-height:72vh;min-height:180px;background:#000;border-radius:12px"></video>
+  <p id="localLiveStatus" role="status" style="color:#b9c7d3">اختر قناة لبدء المشاهدة.</p>
+ </section>
+</section>
+</main>
 <div class="footer-contact-wrap"><button id="contactCta" class="footer-contact-button" type="button"><span aria-hidden="true">✉</span> تواصل مع الإدارة للطلب والاستفسار</button></div>
 <footer class="developer-credit"><span class="credit-pair"><span class="developer-label"><span class="developer-icon" aria-hidden="true">✦</span> تصميم وبرمجة الاستراحة :</span></span><strong>م/ أبو عبيدة محمد النظاري</strong><a href="https://wa.me/967777824918" target="_blank" rel="noopener noreferrer" aria-label="تواصل عبر واتساب على الرقم 777824918"><span class="whatsapp-mark" aria-hidden="true">◉</span><bdi dir="ltr">777824918</bdi></a><button id="copyFooterPhone" class="copy-phone" type="button" aria-label="نسخ رقم التواصل">نسخ</button></footer>
+<script src="/vendor/hls.min.js"></script>
 <script>
 const defaultCustomerSettings={showCatalog:true,showContinueWatching:true,showAudio:true,showBooks:true,showApps:true,showContact:true,showWelcome:true,showAnnouncement:true,showDownloads:true,showImageAds:true};
 let customerSettings={...defaultCustomerSettings};
@@ -661,6 +671,56 @@ function createViewerId(){try{if(window.crypto&&typeof crypto.randomUUID==='func
 let viewerId='';try{viewerId=localStorage.getItem('alostora-viewer')||'';if(!viewerId){viewerId=createViewerId();localStorage.setItem('alostora-viewer',viewerId);}}catch{viewerId=createViewerId();}
 let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('alostora-favorites')||'[]'));}catch{}
 let activeVideo=null,loadedVideoId=null,items=[],seriesItems=[],categories=[],mediaItems=[],activeMediaKind="all",progressRows=[],watchHistoryRows=[],downloadRows=[],saveTimer=null,playbackGeneration=0,catalogStack=[],catalogPage={type:'home'};const player=document.querySelector('#player');
+let localLiveChannels=[],localLiveHls=null;
+const localLivePlayer=document.querySelector('#localLivePlayer');
+function stopLocalLivePlayback(){
+ if(localLiveHls){try{localLiveHls.destroy();}catch{}localLiveHls=null;}
+ if(localLivePlayer){localLivePlayer.pause();localLivePlayer.removeAttribute('src');localLivePlayer.load();}
+}
+async function loadLocalLiveChannels(){
+ try{
+  const response=await fetch('/api/live-channels',{cache:'no-store'});
+  if(!response.ok)throw new Error('تعذر تحميل القنوات');
+  localLiveChannels=await response.json();
+  const nav=document.querySelector('#localLiveNav');if(nav)nav.hidden=!localLiveChannels.length;
+  const grid=document.querySelector('#localLiveChannels');if(!grid)return;
+  grid.replaceChildren();
+  for(const channel of localLiveChannels){
+   const button=document.createElement('button');button.type='button';button.className='nav-button';button.textContent=channel.name;
+   button.addEventListener('click',()=>playLocalLiveChannel(channel));grid.append(button);
+  }
+ }catch{
+  localLiveChannels=[];const nav=document.querySelector('#localLiveNav');if(nav)nav.hidden=true;
+ }
+}
+function openLocalLiveView(){
+ stopLocalLivePlayback();
+ document.querySelector('#homeView').hidden=true;document.querySelector('#contactView').hidden=true;
+ document.querySelector('#localLiveView').hidden=false;
+ document.querySelector('#headerBackNav').hidden=true;document.querySelector('#homeNav').hidden=false;
+ document.querySelector('header').classList.add('is-inner-page');
+ document.querySelector('.header-search').hidden=true;
+ syncAnnouncementVisibility(false);syncCustomerAdVisibility();
+ document.querySelector('#localLiveStatus').textContent='اختر قناة لبدء المشاهدة.';
+ document.querySelector('#localLivePlayerSection').hidden=true;
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+async function playLocalLiveChannel(channel){
+ stopLocalLivePlayback();
+ const section=document.querySelector('#localLivePlayerSection'),status=document.querySelector('#localLiveStatus');
+ document.querySelector('#localLiveTitle').textContent=channel.name;
+ section.hidden=false;status.textContent='جارٍ الاتصال بالبث المحلي...';
+ const streamUrl=location.protocol+'//'+location.hostname+':8098'+channel.streamUrl;
+ if(window.Hls&&Hls.isSupported()){
+  localLiveHls=new Hls({enableWorker:true,lowLatencyMode:false});
+  localLiveHls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)status.textContent='تعذر تحميل البث المحلي. تحقق من تشغيل FFmpeg والمنفذ 8098 ثم أعد المحاولة.';});
+  localLiveHls.on(Hls.Events.MANIFEST_PARSED,()=>{status.textContent='تم الاتصال. اضغط تشغيل إذا لم يبدأ الفيديو تلقائياً.';localLivePlayer.play().catch(()=>{});});
+  localLiveHls.loadSource(streamUrl);localLiveHls.attachMedia(localLivePlayer);
+ }else if(localLivePlayer.canPlayType('application/vnd.apple.mpegurl')){
+  localLivePlayer.src=streamUrl;localLivePlayer.addEventListener('loadedmetadata',()=>{status.textContent='تم الاتصال بالبث المحلي.';},{once:true});localLivePlayer.play().catch(()=>{});
+ }else status.textContent='هذا المتصفح لا يدعم تشغيل HLS.';
+}
+
  
 
 function startMediaDownload(item){
@@ -1395,6 +1455,7 @@ document.querySelector('#headerBackNav').addEventListener('click',()=>{
 });
 function showCustomerView(view){
  const home=view==='home',homeView=document.querySelector('#homeView'),contactView=document.querySelector('#contactView');
+ const liveView=document.querySelector('#localLiveView');if(liveView){liveView.hidden=true;stopLocalLivePlayback();}
  homeView.hidden=!home;contactView.hidden=home;
  const contactNav=document.querySelector('#contactNav');if(contactNav){contactNav.classList.toggle('active',!home);contactNav.setAttribute('aria-pressed',String(!home));}
  const homeNav=document.querySelector('#homeNav');if(homeNav)homeNav.hidden=home&&catalogPage.type==='home';
@@ -1422,6 +1483,8 @@ function goCatalogHome(){
  renderCatalogPage();syncCustomerRoute(false);
 }
 function openCustomerContact(){goCatalogHome();document.querySelector('#sharedAudioPlayer')?.pause();showCustomerView('contact');history.pushState({alostoraCustomerPages:{contact:true}},'','/rest-house/contact');}
+document.querySelector('#localLiveNav').addEventListener('click',openLocalLiveView);
+document.querySelector('#localLiveBack').addEventListener('click',()=>{stopLocalLivePlayback();document.querySelector('#localLiveView').hidden=true;showCustomerView('home');goCatalogHome();});
 document.querySelector('#contactNav').addEventListener('click',openCustomerContact);
 document.querySelector('#contactCta').addEventListener('click',openCustomerContact);
 async function copyFooterPhoneNumber(){
@@ -1466,7 +1529,7 @@ document.querySelector('#categoryFilter').addEventListener('change',()=>{
  if(!category)return;
  navigateCatalog({type:category.parentId==null?'main':'category',categoryId:category.categoryId,title:category.title});
 });
-loadBrandProfile();load();loadCustomerSettings();loadAnnouncement();loadCustomerAds();
+loadBrandProfile();load();loadCustomerSettings();loadAnnouncement();loadCustomerAds();loadLocalLiveChannels();
 setInterval(async()=>{await loadCustomerSettings();await loadAnnouncement();await loadCustomerAds();},60000);
 setInterval(()=>{if(downloadRows.length)loadDownloads();},2000);
 </script></body></html>
