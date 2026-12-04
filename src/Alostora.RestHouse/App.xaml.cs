@@ -30,6 +30,8 @@ public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
 
 public sealed record LiveChannelRequest(string? Id, string? Name, string? Category, string? Url, string? LogoUrl, bool Enabled = true);
 public sealed record LiveChannel(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
+public sealed record LivePlaylistImportRequest(string? Content);
+public sealed record LivePlaylistImportResult(int Imported, int Skipped, string[] Categories);
 
 public sealed class LiveChannelService
 {
@@ -60,6 +62,42 @@ public sealed class LiveChannelService
    var item=new LiveChannel(id,name,category,uri.AbsoluteUri,logo.Length==0?null:logo,request.Enabled,DateTime.UtcNow);
    WriteRows(rows.Where(x=>x.Id!=id).Append(item).ToArray()); return item;
   }
+ }
+ public LivePlaylistImportResult ImportM3u(string? content)
+ {
+  if(string.IsNullOrWhiteSpace(content)) throw new ArgumentException("ملف قائمة القنوات فارغ.");
+  if(content.Length>5*1024*1024) throw new ArgumentException("حجم قائمة القنوات يتجاوز الحد المسموح (5 ميجابايت).");
+  var imported=0; var skipped=0; string? extinf=null;
+  var categories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var existing=List().Select(x=>x.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
+  foreach(var raw in content.Split(new[]{'\\r','\\n'},StringSplitOptions.RemoveEmptyEntries))
+  {
+   var line=raw.Trim();
+   if(line.Length==0) continue;
+   if(line.StartsWith("#EXTINF:",StringComparison.OrdinalIgnoreCase)) { extinf=line; continue; }
+   if(line.StartsWith("#",StringComparison.Ordinal)) continue;
+   if(extinf is null) { skipped++; continue; }
+   var comma=extinf.IndexOf(',');
+   var displayName=comma>=0?extinf[(comma+1)..].Trim():"";
+   var nameMatch=Regex.Match(extinf,@"(?:^|\\s)tvg-name=""([^""]*)""",RegexOptions.IgnoreCase);
+   var logoMatch=Regex.Match(extinf,@"(?:^|\\s)tvg-logo=""([^""]*)""",RegexOptions.IgnoreCase);
+   var groupMatch=Regex.Match(extinf,@"(?:^|\\s)group-title=""([^""]*)""",RegexOptions.IgnoreCase);
+   var name=string.IsNullOrWhiteSpace(displayName)?nameMatch.Groups[1].Value.Trim():displayName;
+   if(string.IsNullOrWhiteSpace(name)) name=nameMatch.Groups[1].Value.Trim();
+   if(string.IsNullOrWhiteSpace(name)) name="قناة مستوردة "+(imported+1);
+   var category=groupMatch.Success&&!string.IsNullOrWhiteSpace(groupMatch.Groups[1].Value)?groupMatch.Groups[1].Value.Trim():"عام";
+   var logo=logoMatch.Success?logoMatch.Groups[1].Value.Trim():null;
+   try
+   {
+    if(existing.Contains(line)) { skipped++; extinf=null; continue; }
+    var saved=Save(new LiveChannelRequest(null,name,category,line,logo,true));
+    existing.Add(saved.Url); categories.Add(saved.Category); imported++;
+   }
+   catch(ArgumentException) { skipped++; }
+   extinf=null;
+  }
+  if(imported==0) throw new ArgumentException("لم يتم العثور على روابط قنوات صالحة في ملف M3U. تأكد أن الملف يحتوي على أسطر #EXTINF وروابط بث مباشرة.");
+  return new LivePlaylistImportResult(imported,skipped,categories.OrderBy(x=>x).ToArray());
  }
  public bool Delete(string id)
  {
@@ -657,6 +695,12 @@ public partial class App : Application
      return Results.Ok(saved);
     }
     catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+   });
+   _server.MapPost("/api/admin/live-channels/import",(HttpContext c,LivePlaylistImportRequest request,LiveChannelService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    try { return Results.Ok(live.ImportM3u(request.Content)); }
+    catch(ArgumentException ex) { return Results.BadRequest(new{error=ex.Message}); }
    });
    _server.MapDelete("/api/admin/live-channels/{id}",async (HttpContext c,string id,LiveChannelService live,LiveRelayService relay)=>
    {
