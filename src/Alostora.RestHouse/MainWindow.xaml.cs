@@ -163,9 +163,11 @@ public partial class MainWindow : Window
     private void TestLiveChannel_Click(object sender, RoutedEventArgs e)
     {
         var value = LiveChannelUrlBox.Text.Trim();
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-        { LiveStreamStatusText.Text = "الرابط غير صالح. استخدم رابط HTTP أو HTTPS كاملاً."; return; }
-        LiveStreamStatusText.Text = $"صيغة الرابط صحيحة ({uri.Scheme.ToUpperInvariant()}). هذا فحص للصيغة فقط؛ اختبار وصول المصدر وتشغيله سيتم في اختبار البث الفعلي.";
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https" or "rtsp" or "rtmp" or "rtmps" or "rtmpe" or "udp" or "rtp" or "srt" or "rist" or "mms" or "tcp") ||
+            string.IsNullOrWhiteSpace(uri.Host))
+        { LiveStreamStatusText.Text = "مصدر البث غير صالح. استخدم HTTP/HTTPS أو RTSP أو RTMP أو UDP أو SRT أو RTP."; return; }
+        LiveStreamStatusText.Text = $"صيغة المصدر مقبولة ({uri.Scheme.ToUpperInvariant()}). سيقوم FFmpeg بسحبه مرة واحدة وإعادة بثه محلياً للعملاء عند بدء المشاهدة. هذا الفحص لا يؤكد أن المصدر يعمل فعلياً.";
     }
 
     private async void DeleteLiveChannel_Click(object sender, RoutedEventArgs e)
