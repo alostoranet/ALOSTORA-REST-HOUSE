@@ -74,6 +74,8 @@ public partial class MainWindow : Window
     private bool _suppressVideoSeriesPickerEvent;
     private readonly DispatcherTimer _messageRefreshTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
+    private sealed record LiveChannelAdminItem(string Id, string Name, string Category, string Url, string? LogoUrl, bool Enabled, DateTime UpdatedUtc);
+
     public MainWindow(string root, string library, string posters, string? ffmpegPath)
         : this(root, library, posters, ffmpegPath, 8097)
     {
@@ -101,10 +103,83 @@ public partial class MainWindow : Window
         DashboardPopularGrid.ItemsSource = _popularPlaybackRows;
         DashboardRecentGrid.ItemsSource = _recentPlaybackRows;
         EpisodeCandidatesGrid.ItemsSource = _episodeCandidates;
-        Loaded += async (_, _) => { await LoadBrandProfileAsync(); await LoadCategoriesAsync(); await LoadVideosAsync(); await LoadSeriesAsync(); await LoadMissingEpisodesAsync(); await LoadCustomerMessagesAsync(); await LoadAnnouncementAsync(); await LoadCustomerAdsAsync(); await LoadCustomerPageSettingsAsync(); await LoadDownloadSpeedLimitAsync(); await CheckMediaToolsAsync(); await RefreshMultiMediaLibraryAsync(); await RefreshMediaLibraryRootsAsync(); };
+        Loaded += async (_, _) => { await LoadBrandProfileAsync(); await LoadLiveChannelsAsync(); await LoadCategoriesAsync(); await LoadVideosAsync(); await LoadSeriesAsync(); await LoadMissingEpisodesAsync(); await LoadCustomerMessagesAsync(); await LoadAnnouncementAsync(); await LoadCustomerAdsAsync(); await LoadCustomerPageSettingsAsync(); await LoadDownloadSpeedLimitAsync(); await CheckMediaToolsAsync(); await RefreshMultiMediaLibraryAsync(); await RefreshMediaLibraryRootsAsync(); };
         _messageRefreshTimer.Tick += async (_, _) => await LoadCustomerMessagesAsync();
         _messageRefreshTimer.Start();
         Closed += (_, _) => _messageRefreshTimer.Stop();
+    }
+
+    private async System.Threading.Tasks.Task LoadLiveChannelsAsync()
+    {
+        try
+        {
+            var rows = await _http.GetFromJsonAsync<LiveChannelAdminItem[]>("/api/admin/live-channels") ?? Array.Empty<LiveChannelAdminItem>();
+            LiveChannelsGrid.ItemsSource = rows;
+            LiveStreamStatusText.Text = rows.Length == 0 ? "لا توجد قنوات مسجلة بعد. أضف أول قناة من النموذج." : $"تم تحميل {rows.Length} قناة. اختر قناة من الجدول لتعديلها.";
+        }
+        catch (Exception ex) { LiveStreamStatusText.Text = "تعذر تحميل القنوات: " + ex.Message; }
+    }
+
+    private async void LoadLiveChannels_Click(object sender, RoutedEventArgs e) => await LoadLiveChannelsAsync();
+
+    private void ClearLiveChannel_Click(object sender, RoutedEventArgs e)
+    {
+        LiveChannelsGrid.SelectedItem = null;
+        LiveChannelIdBox.Clear(); LiveChannelNameBox.Clear(); LiveChannelCategoryBox.Text = "عام";
+        LiveChannelUrlBox.Clear(); LiveChannelLogoBox.Clear(); LiveChannelEnabledCheck.IsChecked = true;
+        LiveStreamStatusText.Text = "نموذج قناة جديدة جاهز.";
+    }
+
+    private void LiveChannelsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LiveChannelsGrid.SelectedItem is not LiveChannelAdminItem item) return;
+        LiveChannelIdBox.Text = item.Id; LiveChannelNameBox.Text = item.Name; LiveChannelCategoryBox.Text = item.Category;
+        LiveChannelUrlBox.Text = item.Url; LiveChannelLogoBox.Text = item.LogoUrl ?? ""; LiveChannelEnabledCheck.IsChecked = item.Enabled;
+        LiveStreamStatusText.Text = "تم تحميل بيانات القناة. عدّل المطلوب ثم اضغط حفظ القناة.";
+    }
+
+    private async void SaveLiveChannel_Click(object sender, RoutedEventArgs e)
+    {
+        var name = LiveChannelNameBox.Text.Trim(); var url = LiveChannelUrlBox.Text.Trim();
+        if (name.Length == 0 || url.Length == 0) { LiveStreamStatusText.Text = "اسم القناة ورابط البث مطلوبان."; return; }
+        try
+        {
+            LiveStreamStatusText.Text = "جارٍ حفظ القناة...";
+            var response = await _http.PostAsJsonAsync("/api/admin/live-channels", new
+            {
+                id = string.IsNullOrWhiteSpace(LiveChannelIdBox.Text) ? null : LiveChannelIdBox.Text.Trim(),
+                name, category = LiveChannelCategoryBox.Text.Trim(), url,
+                logoUrl = string.IsNullOrWhiteSpace(LiveChannelLogoBox.Text) ? null : LiveChannelLogoBox.Text.Trim(),
+                enabled = LiveChannelEnabledCheck.IsChecked == true
+            });
+            if (!response.IsSuccessStatusCode) { LiveStreamStatusText.Text = "تعذر حفظ القناة: " + await response.Content.ReadAsStringAsync(); return; }
+            var saved = await response.Content.ReadFromJsonAsync<LiveChannelAdminItem>();
+            if (saved is not null) LiveChannelIdBox.Text = saved.Id;
+            await LoadLiveChannelsAsync(); LiveStreamStatusText.Text = "تم حفظ القناة بنجاح.";
+        }
+        catch (Exception ex) { LiveStreamStatusText.Text = "تعذر حفظ القناة: " + ex.Message; }
+    }
+
+    private void TestLiveChannel_Click(object sender, RoutedEventArgs e)
+    {
+        var value = LiveChannelUrlBox.Text.Trim();
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        { LiveStreamStatusText.Text = "الرابط غير صالح. استخدم رابط HTTP أو HTTPS كاملاً."; return; }
+        LiveStreamStatusText.Text = $"صيغة الرابط صحيحة ({uri.Scheme.ToUpperInvariant()}). هذا فحص للصيغة فقط؛ اختبار وصول المصدر وتشغيله سيتم في اختبار البث الفعلي.";
+    }
+
+    private async void DeleteLiveChannel_Click(object sender, RoutedEventArgs e)
+    {
+        var id = LiveChannelIdBox.Text.Trim();
+        if (id.Length == 0) { LiveStreamStatusText.Text = "اختر قناة من الجدول أولاً."; return; }
+        if (MessageBox.Show("هل تريد حذف القناة المحددة من قائمة العملاء؟", "تأكيد حذف القناة", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await _http.DeleteAsync("/api/admin/live-channels/" + Uri.EscapeDataString(id));
+            if (!response.IsSuccessStatusCode) { LiveStreamStatusText.Text = "تعذر حذف القناة."; return; }
+            ClearLiveChannel_Click(sender, e); await LoadLiveChannelsAsync(); LiveStreamStatusText.Text = "تم حذف القناة المحددة.";
+        }
+        catch (Exception ex) { LiveStreamStatusText.Text = "تعذر حذف القناة: " + ex.Message; }
     }
 
     private void Updates_Click(object sender, RoutedEventArgs e)
