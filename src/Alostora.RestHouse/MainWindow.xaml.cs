@@ -839,7 +839,7 @@ public partial class MainWindow : Window
         {
             AppSettings.SavePort(_root, port);
             ViewingUrlText.Text = $"http://{GetLanAddress()}:{port}";
-            AddressBox.Text = $"رابط المشاهدة (بعد إعادة التشغيل): http://{GetLanAddress()}:{port}";
+            AddressBox.Text = $"رابط الاستراحة (بعد إعادة التشغيل): http://{GetLanAddress()}:{port} | البث المباشر: http://{GetLanAddress()}:{_livePort}";
             MessageBox.Show($"تم حفظ المنفذ {port}. أغلق البرنامج وافتحه مجدداً لتطبيقه على السيرفر.", "إعداد المنفذ", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
