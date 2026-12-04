@@ -216,45 +216,37 @@
 <TextBlock x:Name="LiveStreamStatusText" Text="أدخل رابط البث ثم احفظه ليظهر للعملاء." Foreground="#526174" TextWrapping="Wrap" Margin="0,12,0,0"/>
 </StackPanel></ScrollViewer></TabItem>
 <TabItem Header="📺 إدارة قنوات IPTV">
-<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
-<Border Background="#142D4A" CornerRadius="10" Padding="15" Margin="0,0,0,12">
-<StackPanel><TextBlock Text="إدارة قنوات IPTV" FontSize="20" FontWeight="Bold" Foreground="White"/>
-<TextBlock Text="أضف قناة منفردة من النموذج، أو استورد قائمة M3U لإضافة عدة قنوات دفعة واحدة. بيانات IPTV محفوظة بشكل مستقل عن مكتبة الأفلام." TextWrapping="Wrap" Foreground="#D7E5F3" Margin="0,6,0,0"/></StackPanel>
-</Border>
-<Border Background="White" BorderBrush="#D7E0EA" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
-<StackPanel>
-<TextBlock Text="بيانات القناة" FontSize="17" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,10"/>
-<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-<StackPanel Grid.Column="0" Margin="0,0,8,8"><TextBlock Text="اسم القناة *" FontWeight="SemiBold"/><TextBox x:Name="IptvChannelNameBox" Padding="9" Margin="0,4,0,0" MaxLength="120" ToolTip="اكتب الاسم الذي سيظهر للمشاهدين"/></StackPanel>
-<StackPanel Grid.Column="1" Margin="8,0,0,8"><TextBlock Text="التصنيف" FontWeight="SemiBold"/><TextBox x:Name="IptvCategoryBox" Padding="9" Margin="0,4,0,0" MaxLength="80" ToolTip="مثال: رياضة، أخبار، أفلام، أطفال"/></StackPanel>
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0">
+<TextBlock Text="إدارة قنوات IPTV" FontSize="20" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
+<TextBlock Text="أضف القنوات يدوياً أو استورد قائمة M3U/M3U8. يتم حفظ بيانات القنوات في ملف مستقل عن مكتبة الأفلام، ولا تظهر للعملاء إلا عند تفعيل خيار النشر." TextWrapping="Wrap" Foreground="#526174" Margin="0,0,0,12"/>
+<Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+<StackPanel Grid.Column="0" Margin="0,0,8,0"><TextBlock Text="اسم القناة *" FontWeight="SemiBold" Foreground="#142D4A"/><TextBox x:Name="IptvChannelNameBox" Padding="10" Margin="0,5,0,0" FontSize="14" MaxLength="120" ToolTip="اكتب اسم القناة الذي سيظهر للعملاء"/></StackPanel>
+<StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="التصنيف" FontWeight="SemiBold" Foreground="#142D4A"/><TextBox x:Name="IptvCategoryBox" Padding="10" Margin="0,5,0,0" FontSize="14" MaxLength="80" ToolTip="مثال: رياضة، أخبار، أفلام، أطفال"/></StackPanel>
 </Grid>
-<TextBlock Text="رابط مصدر القناة *" FontWeight="SemiBold"/>
-<TextBox x:Name="IptvSourceUrlBox" Padding="9" Margin="0,4,0,3" FlowDirection="LeftToRight" ToolTip="رابط HTTP أو HTTPS مباشر مثل M3U8 أو TS"/>
-<TextBlock Text="أدخل رابط البث المباشر وليس رابط صفحة الموقع." Foreground="#64748B" FontSize="11" Margin="0,0,0,9"/>
-<TextBlock Text="رابط شعار القناة (اختياري)" FontWeight="SemiBold"/>
-<TextBox x:Name="IptvLogoUrlBox" Padding="9" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="رابط صورة الشعار بصيغة HTTP أو HTTPS"/>
-<WrapPanel Margin="0,3,0,2">
+<TextBlock Text="رابط مصدر القناة * (M3U8 أو TS أو HTTP/HTTPS)" FontWeight="SemiBold" Foreground="#142D4A"/>
+<TextBox x:Name="IptvSourceUrlBox" Padding="10" Margin="0,5,0,10" FontSize="14" FlowDirection="LeftToRight" ToolTip="أدخل رابط البث المباشر وليس رابط صفحة الموقع"/>
+<TextBlock Text="رابط شعار القناة (اختياري)" FontWeight="SemiBold" Foreground="#142D4A"/>
+<TextBox x:Name="IptvLogoUrlBox" Padding="10" Margin="0,5,0,10" FontSize="14" FlowDirection="LeftToRight" ToolTip="رابط صورة شعار القناة HTTP أو HTTPS"/>
+<WrapPanel Margin="0,0,0,12">
 <CheckBox x:Name="IptvEnabledCheckBox" Content="القناة مفعّلة" IsChecked="True" Margin="0,0,22,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
 <CheckBox x:Name="IptvPublishCheckBox" Content="نشر القناة للعملاء" IsChecked="False" VerticalAlignment="Center" FontWeight="SemiBold"/>
 </WrapPanel>
-<TextBlock Text="ملاحظة: القناة غير المنشورة تبقى محفوظة في الإدارة ولا تظهر في واجهة العملاء." Foreground="#64748B" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"/>
-</StackPanel></Border>
-<Border Background="#10243A" CornerRadius="9" Padding="12" Margin="0,0,0,12">
+<Border Background="#10243A" CornerRadius="0" Padding="10" Margin="0,0,0,10">
 <StackPanel>
 <TextBlock Text="إعدادات البث المحلي" FontWeight="Bold" FontSize="15" Foreground="White" Margin="0,0,0,8"/>
 <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
 <StackPanel Grid.Column="0" Margin="0,0,8,0"><TextBlock Text="أقصى قنوات متزامنة (1–20)" Foreground="#D8E3F0"/><TextBox x:Name="IptvMaxChannelsBox" Text="2" Padding="8" Margin="0,4,0,0"/></StackPanel>
 <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="مهلة الإيقاف بعد آخر مشاهد (0–300 ثانية)" Foreground="#D8E3F0"/><TextBox x:Name="IptvIdleStopSecondsBox" Text="10" Padding="8" Margin="0,4,0,0"/></StackPanel>
 </Grid>
-<Button Content="حفظ إعدادات البث" Click="SaveIptvSettings_Click" Padding="12,7" Margin="0,9,0,0" HorizontalAlignment="Left"/>
+<Button Content="حفظ إعدادات البث" Click="SaveIptvSettings_Click" Padding="12,7" Margin="0,9,0,0" HorizontalAlignment="Right"/>
 </StackPanel></Border>
 <WrapPanel Margin="0,0,0,10">
-<Button Content="اختبار الرابط" Click="TestIptvSource_Click" Padding="14,8" Margin="0,0,6,6"/>
-<Button Content="حفظ القناة" Click="SaveIptvChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#C93640" Foreground="White" FontWeight="Bold"/>
-<Button Content="استيراد قائمة M3U" Click="ImportIptvPlaylist_Click" Padding="14,8" Margin="0,0,6,6"/>
-<Button Content="قناة جديدة / مسح الحقول" Click="ClearIptvChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
-<Button Content="حذف القناة المحددة" Click="DeleteIptvChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#FCE8E8" Foreground="#9F2630"/>
-<Button Content="تحديث القائمة" Click="RefreshIptvChannels_Click" Padding="14,8" Margin="0,0,6,6"/>
+<Button Content="اختبار الرابط" Click="TestIptvSource_Click" Padding="13,8" Margin="0,0,6,6"/>
+<Button Content="حفظ القناة" Click="SaveIptvChannel_Click" Padding="13,8" Margin="0,0,6,6" Background="#C93640" Foreground="White" FontWeight="Bold"/>
+<Button Content="استيراد قائمة M3U" Click="ImportIptvPlaylist_Click" Padding="13,8" Margin="0,0,6,6"/>
+<Button Content="قناة جديدة / مسح الحقول" Click="ClearIptvChannel_Click" Padding="13,8" Margin="0,0,6,6"/>
+<Button Content="حذف القناة المحددة" Click="DeleteIptvChannel_Click" Padding="13,8" Margin="0,0,6,6" Background="#FCE8E8" Foreground="#9F2630"/>
+<Button Content="تحديث القائمة" Click="RefreshIptvChannels_Click" Padding="13,8" Margin="0,0,6,6"/>
 </WrapPanel>
 <TextBlock Text="القنوات المسجلة — اختر قناة من الجدول لتحميل بياناتها وتعديلها" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,6"/>
 <DataGrid x:Name="IptvChannelsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="IptvChannelsGrid_SelectionChanged" CanUserAddRows="False" Height="300">
@@ -269,7 +261,10 @@
 <DataGridTextColumn Header="رابط المصدر" Binding="{Binding SourceUrl}" Width="2*"/>
 </DataGrid.Columns></DataGrid>
 <TextBlock x:Name="IptvChannelsStatusText" Text="لم يتم تحميل القنوات بعد." Foreground="#526174" TextWrapping="Wrap" Margin="0,12,0,0"/>
-<Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0"><TextBlock Text="يتم تشغيل القناة عبر FFmpeg بنمط نسخ المسارات دون إعادة ترميز، وتشارك أجهزة العملاء جلسة سحب محلية واحدة للقناة نفسها. استخدم فقط مصدراً مصرحاً بإعادة توزيعه داخل شبكتك؛ البرنامج لا يتجاوز DRM أو أنظمة الحماية." Foreground="#80551A" TextWrapping="Wrap"/></Border>
+<Border Background="#EEF4FA" CornerRadius="9" Padding="12" Margin="0,12,0,0"><StackPanel>
+<TextBlock Text="ملاحظة تشغيل القنوات" FontWeight="Bold" Foreground="#142D4A"/>
+<TextBlock Text="يتم تشغيل القناة عبر FFmpeg بنمط نسخ المسارات دون إعادة ترميز، ويتشارك العملاء جلسة سحب محلية واحدة للقناة نفسها. استخدم مصدراً مصرحاً بإعادة توزيعه داخل شبكتك." Foreground="#526174" TextWrapping="Wrap" Margin="0,6,0,0"/>
+</StackPanel></Border>
 </StackPanel></ScrollViewer></TabItem>
 <TabItem Header="⚙️ إعدادات الاستراحة"><TabControl Margin="0" Background="White"><TabItem Header="🏠 الهوية والإعداد الأولي"><Border Background="White" CornerRadius="10" Padding="14">
 <StackPanel>
