@@ -140,6 +140,7 @@ public partial class App : Application
    builder.WebHost.ConfigureKestrel(options =>
    {
     options.ListenAnyIP(settings.Port);
+    options.ListenAnyIP(settings.LivePort);
     if(adminHttpsEnabled) options.ListenAnyIP(8443,listen=>listen.UseHttps(adminCertificatePath!,adminCertificatePassword));
    });
    var supabaseUrl=(Environment.GetEnvironmentVariable("ALOSTORA_SUPABASE_URL")??"https://erxbnboohjiylzbafqho.supabase.co").TrimEnd('/');
@@ -664,6 +665,7 @@ public partial class App : Application
     };
     return Results.File(path,contentType,enableRangeProcessing:contentType.StartsWith("audio/",StringComparison.Ordinal));
    });
+   _server.MapGet("/api/live-config",()=>Results.Ok(new { port=settings.LivePort }));
    _server.MapGet("/api/live-channels",(LiveChannelService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,category=x.Category,logoUrl=x.LogoUrl})));
    _server.MapGet("/live-relay/{channelId}/index.m3u8",async (HttpContext c,string channelId,LiveRelayService relay)=>
    {
@@ -671,6 +673,8 @@ public partial class App : Application
     {
      var path=await relay.GetPlaylistPathAsync(channelId,c.RequestAborted);
      c.Response.Headers.CacheControl="no-store";
+     c.Response.Headers.AccessControlAllowOrigin="*";
+     c.Response.Headers.AccessControlAllowMethods="GET, OPTIONS";
      return Results.File(path,"application/vnd.apple.mpegurl");
     }
     catch(FileNotFoundException){return Results.NotFound();}
@@ -682,6 +686,8 @@ public partial class App : Application
     var path=relay.ResolveSegmentPath(channelId,fileName);
     if(path is null)return Results.NotFound();
     c.Response.Headers.CacheControl="public,max-age=60";
+    c.Response.Headers.AccessControlAllowOrigin="*";
+    c.Response.Headers.AccessControlAllowMethods="GET, OPTIONS";
     return Results.File(path,"video/mp2t");
    });
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveChannelService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
@@ -1094,7 +1100,7 @@ public partial class App : Application
     return content is null?Results.NotFound():Results.Text(content,"text/vtt; charset=utf-8");
    });
    _server.MapGet("/media/{id}",(string id,LibraryService svc,PublicCatalogAccessService publicCatalog)=>{var item=svc.Resolve(id);return item is null||!publicCatalog.IsVideoPublished(id)?Results.NotFound():Results.File(item.FullPath,item.ContentType,enableRangeProcessing:true);});
-   await _server.StartAsync(); new MainWindow(root,library,posters,settings.FfmpegPath,settings.Port).Show();
+   await _server.StartAsync(); new MainWindow(root,library,posters,settings.FfmpegPath,settings.Port,settings.LivePort).Show();
   } catch(Exception ex){
    var details=ex.ToString();
    var logPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"AlostoraRestHouse","startup-error.txt");
