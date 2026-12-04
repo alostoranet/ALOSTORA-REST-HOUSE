@@ -1113,6 +1113,7 @@ document.querySelector('#catalogBack').addEventListener('click',goCatalogBack);
 function showCustomerView(view){
  const home=view==='home',contact=view==='contact',live=view==='live';
  const homeView=document.querySelector('#homeView'),contactView=document.querySelector('#contactView'),liveView=document.querySelector('#liveView');
+ if(!live)stopLivePlayback();
  homeView.hidden=!home;contactView.hidden=!contact;liveView.hidden=!live;
  const contactNav=document.querySelector('#contactNav');if(contactNav){contactNav.classList.toggle('active',contact);contactNav.setAttribute('aria-pressed',String(contact));}
  const liveNav=document.querySelector('#liveNav');if(liveNav){liveNav.classList.toggle('active',live);liveNav.setAttribute('aria-pressed',String(live));}
