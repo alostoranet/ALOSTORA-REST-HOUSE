@@ -144,6 +144,61 @@ public sealed class LiveRelayService : IDisposable
 
     public string? GetLastError(string id) => _relays.TryGetValue(id, out var relay) ? relay.Error : null;
 
+    public async Task<(bool Success, string Message)> TestSourceAsync(string url, CancellationToken cancellationToken)
+    {
+        var ffprobe = ResolveFfprobe();
+        if (ffprobe is null)
+            return (false, "تعذر الاختبار: لم يتم العثور على ffprobe.exe بجوار FFmpeg أو في PATH.");
+
+        try
+        {
+            var start = new ProcessStartInfo
+            {
+                FileName = ffprobe,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", url })
+                start.ArgumentList.Add(arg);
+
+            using var process = Process.Start(start);
+            if (process is null) return (false, "تعذر تشغيل ffprobe.");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            try { await process.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { if (!process.HasExited) process.Kill(true); } catch { }
+                if (cancellationToken.IsCancellationRequested) throw;
+                return (false, "انتهت مهلة اختبار المصدر بعد 15 ثانية. تحقق من الرابط وإمكانية الوصول إليه.");
+            }
+
+            var output = await outputTask;
+            var error = await errorTask;
+            if (process.ExitCode != 0)
+                return (false, "تعذر قراءة المصدر بواسطة FFmpeg: " + (string.IsNullOrWhiteSpace(error) ? "لم يتم التعرف على صيغة البث." : error.Trim()));
+
+            using var document = JsonDocument.Parse(output);
+            var streams = document.RootElement.TryGetProperty("streams", out var items)
+                ? items.EnumerateArray().ToArray()
+                : Array.Empty<JsonElement>();
+            var video = streams.FirstOrDefault(x => x.TryGetProperty("codec_type", out var type) && type.GetString() == "video");
+            var audio = streams.FirstOrDefault(x => x.TryGetProperty("codec_type", out var type) && type.GetString() == "audio");
+            if (streams.Length == 0) return (false, "تم الوصول للمصدر لكن لم يتم العثور على مسارات صوت أو فيديو.");
+            var videoName = video.ValueKind == JsonValueKind.Undefined ? "غير موجود" :
+                video.TryGetProperty("codec_name", out var vc) ? vc.GetString() ?? "غير معروف" : "غير معروف";
+            var audioName = audio.ValueKind == JsonValueKind.Undefined ? "غير موجود" :
+                audio.TryGetProperty("codec_name", out var ac) ? ac.GetString() ?? "غير معروف" : "غير معروف";
+            return (true, $"المصدر قابل للقراءة بواسطة FFmpeg. الفيديو: {videoName}، الصوت: {audioName}.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { return (false, "تعذر اختبار المصدر: " + ex.Message); }
+    }
+
     private async Task<(string? Video, string? Audio)> ProbeCodecsAsync(string url, CancellationToken cancellationToken)
     {
         var ffprobe = ResolveFfprobe();
