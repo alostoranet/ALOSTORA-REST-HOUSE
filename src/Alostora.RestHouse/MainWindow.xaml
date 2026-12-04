@@ -445,6 +445,40 @@
 </Border>
 </StackPanel></ScrollViewer>
 </TabItem>
+<TabItem Header="📡 البث المباشر">
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="10">
+<TextBlock Text="إدارة البث التلفزيوني المحلي" FontSize="19" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
+<TextBlock Text="أدخل رابط المصدر كما هو من جهاز الرسيفر أو Encoder أو IPTV. البرنامج يسحبه مرة واحدة ويحوّله إلى بث HLS محلي على المنفذ 8098، ثم يشاهده العملاء من المتصفح." Foreground="#526174" TextWrapping="Wrap" Margin="0,0,0,12"/>
+<Border Background="#EAF2FA" CornerRadius="9" Padding="12" Margin="0,0,0,12">
+<StackPanel>
+<TextBlock Text="بيانات القناة" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
+<TextBlock Text="اسم القناة"/>
+<TextBox x:Name="LiveChannelNameBox" Padding="8" Margin="0,4,0,8" MaxLength="100"/>
+<TextBlock Text="رابط المصدر الأصلي (يبقى داخل جهاز الإدارة)"/>
+<TextBox x:Name="LiveChannelUrlBox" Padding="8" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="HTTP/HTTPS/HLS/RTSP/RTMP/UDP/TCP/SRT"/>
+<CheckBox x:Name="LiveChannelEnabledBox" Content="القناة مفعّلة وتظهر للعملاء" IsChecked="True" Margin="0,0,0,10"/>
+<WrapPanel>
+<Button Content="اختبار رابط المصدر" Click="TestLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#245B87" Foreground="White"/>
+<Button Content="حفظ القناة" Click="SaveLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
+<Button Content="مسح الحقول" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7"/>
+<Button Content="حذف القناة المحددة" Click="DeleteLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#9F2630" Foreground="White"/>
+<Button Content="تحديث القائمة" Click="LoadLiveChannels_Click" Padding="12,8" Margin="0,0,7,7"/>
+</WrapPanel>
+<TextBlock x:Name="LiveChannelStatusText" Text="تحقق من وجود ffmpeg.exe وffprobe.exe بجوار البرنامج أو في PATH قبل اختبار المصدر." Foreground="#526174" TextWrapping="Wrap" Margin="0,4,0,0"/>
+</StackPanel></Border>
+<TextBlock Text="القنوات المسجلة" FontWeight="Bold" FontSize="16" Foreground="#142D4A" Margin="0,0,0,8"/>
+<DataGrid x:Name="LiveChannelsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="LiveChannelsGrid_SelectionChanged" MinHeight="150" MaxHeight="300">
+<DataGrid.Columns>
+<DataGridTextColumn Header="اسم القناة" Binding="{Binding Name}" Width="*"/>
+<DataGridCheckBoxColumn Header="مفعّلة" Binding="{Binding IsEnabled}" Width="75"/>
+<DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
+</DataGrid.Columns>
+</DataGrid>
+<Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0">
+<TextBlock Text="تنبيه: وجود القناة في القائمة لا يعني أن البث يعمل بعد. يجب نجاح اختبار المصدر، ثم تجربة المشاهدة من جهاز عميل على الشبكة. لم نعتمد بعد قدرة 200 مشاهد إلا بعد اختبار فعلي." Foreground="#80551A" TextWrapping="Wrap"/>
+</Border>
+</StackPanel></ScrollViewer>
+</TabItem>
 <TabItem Header="⚙️ إعدادات متقدمة"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
 <TextBlock Text="إعدادات متقدمة — لا تحتاج لتغييرها في الاستخدام اليومي" FontSize="18" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,10"/>
 <Border Background="#EAF2FA" CornerRadius="8" Padding="12" Margin="0,0,0,12"><StackPanel><TextBlock Text="رابط المشاهدة والمنفذ" FontWeight="Bold" Foreground="#142D4A"/><TextBlock Text="غيّر رقم المنفذ إذا كان مستخدماً. بعد الحفظ أعد تشغيل البرنامج ليبدأ السيرفر على المنفذ الجديد." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,8"/><DockPanel><Button DockPanel.Dock="Left" Content="حفظ المنفذ" Click="SavePort_Click" Padding="12,7" Margin="6,0,0,0" Background="#C93640" Foreground="White"/><TextBox x:Name="PortBox" Width="110" Padding="8" Text="8097" FlowDirection="LeftToRight" TextChanged="PortBox_TextChanged"/></DockPanel><StackPanel Orientation="Horizontal" FlowDirection="RightToLeft" HorizontalAlignment="Right" Margin="0,8,0,0"><TextBlock x:Name="ViewingUrlText" Text="http://127.0.0.1:8097" Foreground="#245B87" VerticalAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0"/><Button Content="نسخ الرابط" Click="CopyAddress_Click" Padding="12,7"/></StackPanel></StackPanel></Border>
