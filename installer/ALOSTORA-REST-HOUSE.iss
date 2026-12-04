@@ -32,5 +32,9 @@ Source: "..\src\Alostora.RestHouse\bin\Release\net8.0-windows\win-x64\publish\*"
 Name: "{group}\ALOSTORA REST HOUSE"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\ALOSTORA REST HOUSE"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""ALOSTORA REST HOUSE Live TV 8098"""; Flags: runhidden waituntilterminated
+
 [Run]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""ALOSTORA REST HOUSE Live TV 8098"" dir=in action=allow protocol=TCP localport=8098 program=""{app}\{#MyAppExeName}"" profile=private,domain"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExeName}"; Description: "تشغيل ALOSTORA REST HOUSE"; Flags: postinstall nowait skipifsilent
