@@ -671,9 +671,24 @@ function createViewerId(){try{if(window.crypto&&typeof crypto.randomUUID==='func
 let viewerId='';try{viewerId=localStorage.getItem('alostora-viewer')||'';if(!viewerId){viewerId=createViewerId();localStorage.setItem('alostora-viewer',viewerId);}}catch{viewerId=createViewerId();}
 let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('alostora-favorites')||'[]'));}catch{}
 let activeVideo=null,loadedVideoId=null,items=[],seriesItems=[],categories=[],mediaItems=[],activeMediaKind="all",progressRows=[],watchHistoryRows=[],downloadRows=[],saveTimer=null,playbackGeneration=0,catalogStack=[],catalogPage={type:'home'};const player=document.querySelector('#player');
-let localLiveChannels=[],localLiveHls=null;
+let localLiveChannels=[],localLiveHls=null,localLiveHeartbeatTimer=null,localLiveActiveChannelId=null,localLiveHeartbeatUrl=null;
 const localLivePlayer=document.querySelector('#localLivePlayer');
+function stopLocalLiveHeartbeat(){
+ if(localLiveHeartbeatTimer){clearInterval(localLiveHeartbeatTimer);localLiveHeartbeatTimer=null;}
+ if(localLiveHeartbeatUrl){fetch(localLiveHeartbeatUrl,{method:'DELETE',keepalive:true}).catch(()=>{});localLiveHeartbeatUrl=null;}
+}
+function startLocalLiveHeartbeat(){
+ if(!localLiveActiveChannelId||localLiveHeartbeatTimer)return;
+ localLiveHeartbeatUrl='http://'+location.hostname+':8098/live/'+encodeURIComponent(localLiveActiveChannelId)+'/viewer/'+encodeURIComponent(viewerId);
+ const ping=()=>fetch(localLiveHeartbeatUrl,{method:'POST',keepalive:true}).catch(()=>{});
+ ping();localLiveHeartbeatTimer=setInterval(ping,5000);
+}
+if(localLivePlayer){
+ localLivePlayer.addEventListener('playing',startLocalLiveHeartbeat);
+ localLivePlayer.addEventListener('pause',stopLocalLiveHeartbeat);
+}
 function stopLocalLivePlayback(){
+ stopLocalLiveHeartbeat();localLiveActiveChannelId=null;
  if(localLiveHls){try{localLiveHls.destroy();}catch{}localLiveHls=null;}
  if(localLivePlayer){localLivePlayer.pause();localLivePlayer.removeAttribute('src');localLivePlayer.load();}
 }
@@ -707,6 +722,7 @@ function openLocalLiveView(){
 }
 async function playLocalLiveChannel(channel){
  stopLocalLivePlayback();
+ localLiveActiveChannelId=channel.id;
  const section=document.querySelector('#localLivePlayerSection'),status=document.querySelector('#localLiveStatus');
  document.querySelector('#localLiveTitle').textContent=channel.name;
  section.hidden=false;status.textContent='جارٍ الاتصال بالبث المحلي...';
