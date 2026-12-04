@@ -588,16 +588,26 @@ if ($xaml -notmatch 'MediaStorageRootsGrid' -or
 }
 Write-Host "PASS: each registered media folder reports its own size and availability status."
 
-# This product build intentionally excludes all live-broadcast routes, controls, and player assets.
-if ($app -match 'MapGet\("/live"' -or
-    $xaml -match 'CopyLiveAddress_Click|LiveUrlText' -or
-    $code -match 'CopyLiveAddress_Click|LiveUrlText' -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/live.html")) -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/hls.min.js")) -or
-    (Test-Path (Join-Path $root "src/Alostora.RestHouse/wwwroot/HLSJS-LICENSE.txt"))) {
-    throw "Live broadcast routes, controls, or assets must not be included in this ALOSTORA REST HOUSE build."
+# Live TV is an independent feature with separate persistence, admin controls, and customer playback.
+$liveTestsPath = Join-Path $root "tests/Alostora.RestHouse.Tests/LiveChannelServiceTests.cs"
+if (-not (Test-Path $liveTestsPath) -or
+    $app -notmatch 'class LiveChannelService' -or
+    $app -notmatch '/api/live-channels' -or
+    $app -notmatch '/api/admin/live-channels' -or
+    $app -notmatch 'live-channels.json' -or
+    $xaml -notmatch 'Header="📡 البث المباشر"' -or
+    $xaml -notmatch 'LiveChannelsGrid' -or
+    $code -notmatch 'SaveLiveChannel_Click' -or
+    $code -notmatch 'DeleteLiveChannel_Click' -or
+    $html -notmatch 'id="liveNav"' -or
+    $html -notmatch 'id="liveView"' -or
+    $html -notmatch 'function loadLiveChannels\(' -or
+    $html -notmatch 'function playLiveChannel\(' -or
+    $html -notmatch 'hls.js@1.5.18' -or
+    (Get-Content (Join-Path $root "src/Alostora.RestHouse/BackupService.cs") -Raw) -notmatch 'live-channels.json') {
+    throw "Independent live TV management, customer playback, persistence, or backup wiring is incomplete."
 }
-Write-Host "PASS: no live-broadcast route, admin control, player page, or HLS assets are included."
+Write-Host "PASS: independent live TV channel management, customer player, and backup wiring are present."
 # Series cover selection must preview immediately, after upload/lookup, and when an existing series is selected.
 if ($xaml -notmatch 'x:Name="SeriesPosterPreview"' -or
     $code -notmatch 'UpdateSeriesPosterPreview\(s\.PosterPath\)' -or
