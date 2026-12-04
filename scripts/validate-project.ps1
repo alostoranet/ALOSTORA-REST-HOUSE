@@ -591,6 +591,7 @@ Write-Host "PASS: each registered media folder reports its own size and availabi
 # Live TV uses one server-side FFmpeg pull per channel and a shared LAN HLS output for all viewers.
 $liveTestsPath = Join-Path $root "tests/Alostora.RestHouse.Tests/LiveChannelServiceTests.cs"
 $relayPath = Join-Path $root "src/Alostora.RestHouse/LiveRelayService.cs"
+$relay = Get-Content $relayPath -Raw
 if (-not (Test-Path $liveTestsPath) -or
     -not (Test-Path $relayPath) -or
     $app -notmatch 'class LiveChannelService' -or
