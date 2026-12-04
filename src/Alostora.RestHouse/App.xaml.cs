@@ -128,7 +128,9 @@ public partial class App : Application
    builder.Services.AddSingleton(new CatalogCategoryService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new CustomerMessageService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddSingleton(new RestHouseProfileService(root));
-   builder.Services.AddSingleton(new LiveStreamSettingsService(root));
+   var liveSettings=new LiveStreamSettingsService(root);
+   builder.Services.AddSingleton(liveSettings);
+   _liveRelay=new LiveRelayService(liveSettings,settings.FfmpegPath,Path.Combine(root,"LiveRelay"));
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
    _server=builder.Build();
@@ -817,7 +819,39 @@ public partial class App : Application
     return content is null?Results.NotFound():Results.Text(content,"text/vtt; charset=utf-8");
    });
    _server.MapGet("/media/{id}",(string id,LibraryService svc,PublicCatalogAccessService publicCatalog)=>{var item=svc.Resolve(id);return item is null||!publicCatalog.IsVideoPublished(id)?Results.NotFound():Results.File(item.FullPath,item.ContentType,enableRangeProcessing:true);});
-   await _server.StartAsync(); new MainWindow(root,library,posters,settings.FfmpegPath).Show();
+   await _server.StartAsync();
+   var liveBuilder=WebApplication.CreateSlimBuilder();
+   liveBuilder.WebHost.ConfigureKestrel(options=>options.ListenAnyIP(8098));
+   _liveServer=liveBuilder.Build();
+   static bool IsLiveLan(IPAddress? address)
+   {
+    if(address is null)return false;
+    if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();
+    if(IPAddress.IsLoopback(address))return true;
+    if(address.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork)
+    {var b=address.GetAddressBytes();return b[0]==10||(b[0]==172&&b[1]>=16&&b[1]<=31)||(b[0]==192&&b[1]==168)||(b[0]==169&&b[1]==254);}
+    return address.IsIPv6LinkLocal||address.IsIPv6UniqueLocal;
+   }
+   _liveServer.Use(async(context,next)=>
+   {
+    if(!IsLiveLan(context.Connection.RemoteIpAddress)){context.Response.StatusCode=StatusCodes.Status403Forbidden;return;}
+    context.Response.Headers.CacheControl="no-store";
+    await next();
+   });
+   _liveServer.MapGet("/live/{id}/index.m3u8",async(HttpContext context,string id)=>
+   {
+    var path=await _liveRelay!.GetPlaylistAsync(id,context.RequestAborted);
+    if(path is null)return Results.Problem(_liveRelay.GetLastError(id)??"تعذر تجهيز البث.",statusCode:503);
+    return Results.File(path,"application/vnd.apple.mpegurl");
+   });
+   _liveServer.MapGet("/live/{id}/{fileName}",(string id,string fileName)=>
+   {
+    var path=_liveRelay!.ResolveOutputFile(id,fileName);
+    if(path is null)return Results.NotFound();
+    return Results.File(path,fileName.EndsWith(".m3u8",StringComparison.OrdinalIgnoreCase)?"application/vnd.apple.mpegurl":"video/mp2t");
+   });
+   await _liveServer.StartAsync();
+   new MainWindow(root,library,posters,settings.FfmpegPath).Show();
   } catch(Exception ex){
    var details=ex.ToString();
    var logPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"AlostoraRestHouse","startup-error.txt");
@@ -865,5 +899,5 @@ public partial class App : Application
   return null;
  }
 
- private async void OnExit(object sender,ExitEventArgs e){if(_server is not null){await _server.StopAsync();await _server.DisposeAsync();}}
+  private async void OnExit(object sender,ExitEventArgs e){if(_liveRelay is not null)_liveRelay.Dispose();if(_liveServer is not null){await _liveServer.StopAsync();await _liveServer.DisposeAsync();}if(_server is not null){await _server.StopAsync();await _server.DisposeAsync();}}
 }
