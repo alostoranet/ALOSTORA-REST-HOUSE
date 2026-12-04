@@ -573,7 +573,7 @@ function showCustomerView(view){
   document.querySelector('#'+id).classList.toggle('active',active);
   document.querySelector('#'+id).setAttribute('aria-pressed',String(active));
  }
- if(live)loadLiveStream();
+ if(live)loadLiveStream();else stopLivePlayback();
  window.scrollTo({top:0,behavior:'smooth'});
 }
 document.querySelector('#homeNav').addEventListener('click',()=>showCustomerView('home'));
