@@ -84,6 +84,8 @@ public sealed class LiveStreamSettingsService
 public partial class App : Application
 {
  private WebApplication? _server;
+  private WebApplication? _liveServer;
+  private LiveRelayService? _liveRelay;
  private static readonly HttpClient SupabaseAuthHttpClient = new();
  private async void OnStartup(object sender, StartupEventArgs e)
  {
@@ -313,8 +315,8 @@ public partial class App : Application
     catch{try{File.Delete(Path.Combine(posters,fileName));}catch{}throw;}
    });
 
-   _server.MapGet("/api/live-stream",(LiveStreamSettingsService live)=>Results.Ok(new{url=live.Load()}));
-   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true)));
+   _server.MapGet("/api/live-stream",(LiveStreamSettingsService live)=>Results.Ok(new{url=string.IsNullOrWhiteSpace(live.Load())?null:"/live/legacy-live-stream/index.m3u8"}));
+   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,category=x.Category,logoUrl=x.LogoUrl,enabled=x.Enabled,url="/live/"+Uri.EscapeDataString(x.Id)+"/index.m3u8"})));
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
    _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
    {
