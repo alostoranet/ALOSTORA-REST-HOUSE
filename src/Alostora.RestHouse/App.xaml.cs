@@ -29,10 +29,14 @@ public sealed record RelinkEpisodeRequest(string VideoId);
 public sealed record SaveDirectVideoRequest(string VideoId, string? Title);
 public sealed record UpdateEpisodeRequest(int EpisodeNumber, string? Title);
 public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
+public sealed record LiveChannelRequest(string? Id, string Name, string Url, bool IsEnabled = true);
+public sealed record LiveSourceTestRequest(string Url);
 
 public partial class App : Application
 {
  private WebApplication? _server;
+ private WebApplication? _liveServer;
+ private LiveRelayService? _liveRelay;
  private static readonly HttpClient SupabaseAuthHttpClient = new();
  private static readonly object DiagnosticLogLock = new();
 
@@ -124,6 +128,10 @@ public partial class App : Application
    builder.Services.AddSingleton(new AnnouncementService(root));
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
+   var liveSettings = new LiveStreamSettingsService(root);
+   _liveRelay = new LiveRelayService(liveSettings, settings.FfmpegPath, Path.Combine(root,"LiveRelay"));
+   builder.Services.AddSingleton(liveSettings);
+   builder.Services.AddSingleton(_liveRelay);
    builder.Services.AddSingleton<MetadataLookupService>();
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
    builder.Services.AddHostedService(provider => new ScheduledBackupService(root,posters,provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ScheduledBackupService>>()));
@@ -257,6 +265,27 @@ public partial class App : Application
    });
    _server.MapGet("/api/health",()=>Results.Ok(new{name="ALOSTORA REST HOUSE",status="running",version="0.3.0"}));
    _server.MapGet("/api/profile",(RestHouseProfileService profile)=>Results.Ok(profile.Load()));
+   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8"})));
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    if(request is null)return Results.BadRequest(new{error="بيانات القناة غير صالحة."});
+    try{return Results.Ok(new{saved=true,channel=live.Save(request.Id,request.Name,request.Url,request.IsEnabled)});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ بيانات القناة.",statusCode:500);}
+   });
+   _server.MapDelete("/api/admin/live-channels/{id}",(HttpContext c,string id,LiveStreamSettingsService live)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    return live.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound();
+   });
+   _server.MapPost("/api/admin/live-channels/test",async (HttpContext c,LiveSourceTestRequest request)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    if(request is null||!LiveStreamSettingsService.TryValidateUrl(request.Url,out var validation))return Results.BadRequest(new{success=false,message=request is null?"بيانات الاختبار غير صالحة.":validation});
+    return _liveRelay is null?Results.Problem("خدمة البث غير مهيأة.",statusCode:503):Results.Ok(await _liveRelay.TestSourceAsync(request.Url,c.RequestAborted));
+   });
    _server.MapGet("/api/customer-settings",(CustomerPageSettingsService settings)=>Results.Ok(settings.Load()));
    _server.MapGet("/api/admin/customer-settings",(HttpContext c,CustomerPageSettingsService settings)=>
     IsAdmin(c)?Results.Ok(settings.Load()):Results.NotFound());
@@ -1204,7 +1233,54 @@ _server.MapGet("/api/admin/seasons",(HttpContext c,string seriesId,SeriesCatalog
    });
    _server.MapGet("/media/{id}",(string id,LibraryService svc,PublicCatalogAccessService publicCatalog)=>{var item=svc.Resolve(id);return item is null||!publicCatalog.IsVideoPublished(id)?Results.NotFound():Results.File(item.FullPath,item.ContentType,enableRangeProcessing:true);});
    _server.MapFallbackToFile("index.html");
-   await _server.StartAsync(); new MainWindow(root,library,posters,settings.FfmpegPath,settings.Port).Show();
+   await _server.StartAsync();
+   try
+   {
+    var liveBuilder=WebApplication.CreateBuilder(new WebApplicationOptions{ContentRootPath=AppContext.BaseDirectory});
+    liveBuilder.WebHost.ConfigureKestrel(options=>options.ListenAnyIP(8098));
+    _liveServer=liveBuilder.Build();
+    _liveServer.Use(async (context,next)=>
+    {
+     var remote=context.Connection.RemoteIpAddress;
+     if(remote?.IsIPv4MappedToIPv6==true)remote=remote.MapToIPv4();
+     var lan=remote is not null && (IPAddress.IsLoopback(remote)||remote.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork && (remote.GetAddressBytes()[0]==10 || remote.GetAddressBytes()[0]==172 && remote.GetAddressBytes()[1]>=16 && remote.GetAddressBytes()[1]<=31 || remote.GetAddressBytes()[0]==192 && remote.GetAddressBytes()[1]==168 || remote.GetAddressBytes()[0]==182 && remote.GetAddressBytes()[1]==252));
+     if(!lan){context.Response.StatusCode=StatusCodes.Status403Forbidden;return;}
+     var origin=context.Request.Headers.Origin.ToString();
+     if(!string.IsNullOrWhiteSpace(origin)&&Uri.TryCreate(origin,UriKind.Absolute,out var originUri)&&originUri.Port==settings.Port&&string.Equals(originUri.Host,context.Request.Host.Host,StringComparison.OrdinalIgnoreCase))
+     {
+      context.Response.Headers.AccessControlAllowOrigin=origin;
+      context.Response.Headers.AccessControlAllowMethods="GET, HEAD, OPTIONS";
+      context.Response.Headers.AccessControlAllowHeaders="Content-Type, Range";
+      context.Response.Headers.AccessControlExposeHeaders="Content-Length, Content-Range";
+      context.Response.Headers.Vary="Origin";
+     }
+     if(HttpMethods.IsOptions(context.Request.Method)){context.Response.StatusCode=StatusCodes.Status204NoContent;return;}
+     context.Response.Headers.CacheControl="no-store, no-cache, must-revalidate";
+     await next();
+    });
+    _liveServer.MapGet("/live/{id}/index.m3u8",async (string id,HttpContext c)=>
+    {
+     if(!Guid.TryParseExact(id,"N",out _ )||_liveRelay is null)return Results.NotFound();
+     var playlist=await _liveRelay.GetPlaylistAsync(id,c.RequestAborted);
+     if(playlist is null)return Results.Problem(_liveRelay.GetLastError(id)??"تعذر تجهيز البث المحلي.",statusCode:503);
+     return Results.File(playlist,"application/vnd.apple.mpegurl");
+    });
+    _liveServer.MapGet("/live/{id}/{fileName}",(string id,string fileName)=>
+    {
+     if(!Guid.TryParseExact(id,"N",out _ )||_liveRelay is null)return Results.NotFound();
+     var file=_liveRelay.ResolveOutputFile(id,fileName);
+     if(file is null)return Results.NotFound();
+     var type=Path.GetExtension(file).Equals(".m3u8",StringComparison.OrdinalIgnoreCase)?"application/vnd.apple.mpegurl":"video/mp2t";
+     return Results.File(file,type);
+    });
+    await _liveServer.StartAsync();
+   }
+   catch(Exception liveException)
+   {
+    LogDiagnostic("Live TV listener (8098)",liveException);
+    if(_liveServer is not null){try{await _liveServer.DisposeAsync();}catch{} _liveServer=null;}
+   }
+   new MainWindow(root,library,posters,settings.FfmpegPath,settings.Port).Show();
   } catch(Exception ex){
    var details=ex.ToString();
    var logPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"AlostoraRestHouse","startup-error.txt");
@@ -1252,5 +1328,5 @@ _server.MapGet("/api/admin/seasons",(HttpContext c,string seriesId,SeriesCatalog
   return null;
  }
 
- private async void OnExit(object sender,ExitEventArgs e){if(_server is not null){await _server.StopAsync();await _server.DisposeAsync();}}
+ private async void OnExit(object sender,ExitEventArgs e){if(_liveServer is not null){try{await _liveServer.StopAsync();await _liveServer.DisposeAsync();}catch{}}_liveRelay?.Dispose();if(_server is not null){await _server.StopAsync();await _server.DisposeAsync();}}
 }
