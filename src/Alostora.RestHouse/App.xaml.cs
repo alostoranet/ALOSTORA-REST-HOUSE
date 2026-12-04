@@ -829,7 +829,7 @@ public partial class App : Application
     if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();
     if(IPAddress.IsLoopback(address))return true;
     if(address.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork)
-    {var b=address.GetAddressBytes();return b[0]==10||(b[0]==172&&b[1]>=16&&b[1]<=31)||(b[0]==192&&b[1]==168)||(b[0]==169&&b[1]==254);}
+    {var b=address.GetAddressBytes();return b[0]==10||(b[0]==172&&b[1]>=16&&b[1]<=31)||(b[0]==182&&b[1]==252)||(b[0]==192&&b[1]==168)||(b[0]==169&&b[1]==254);}
     return address.IsIPv6LinkLocal||address.IsIPv6UniqueLocal;
    }
    _liveServer.Use(async(context,next)=>
