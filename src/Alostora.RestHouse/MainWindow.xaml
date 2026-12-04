@@ -442,6 +442,36 @@
 <Border Background="#F1F5F9" CornerRadius="10" Padding="16"><StackPanel><TextBlock Text="النسخ الاحتياطي والاستعادة" FontWeight="Bold" FontSize="16" Foreground="#142D4A" Margin="0,0,0,10"/><WrapPanel><Button Content="إنشاء نسخة احتياطية" Click="CreateBackup_Click" Padding="14,9" Margin="0,0,8,0" Background="#E7F5EC" Foreground="#176B3A"/><Button Content="استعادة نسخة احتياطية" Click="RestoreBackup_Click" Padding="14,9" Background="#FCE8E8" Foreground="#9F2630"/></WrapPanel></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
 </TabControl></TabItem>
 
+
+<TabItem Header="📡 البث المباشر">
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+<TextBlock Text="إدارة قنوات البث المباشر" FontSize="20" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
+<TextBlock Text="أضف قنوات البث بشكل مستقل عن مكتبة الأفلام والمسلسلات. كل قناة لها اسم وتصنيف ورابط وشعار، ويمكن التحكم في ظهورها للعملاء." TextWrapping="Wrap" Foreground="#526174" Margin="0,0,0,12"/>
+<Border Background="#F3F6FA" BorderBrush="#D7E0EA" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12"><StackPanel>
+<TextBlock Text="بيانات القناة" FontWeight="Bold" FontSize="16" Foreground="#142D4A" Margin="0,0,0,10"/>
+<TextBox x:Name="LiveChannelIdBox" Visibility="Collapsed"/>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+<StackPanel Grid.Column="0" Margin="0,0,6,8"><TextBlock Text="اسم القناة"/><TextBox x:Name="LiveChannelNameBox" Padding="9" Margin="0,4,0,0"/></StackPanel>
+<StackPanel Grid.Column="1" Margin="6,0,0,8"><TextBlock Text="التصنيف"/><TextBox x:Name="LiveChannelCategoryBox" Padding="9" Margin="0,4,0,0" Text="عام"/></StackPanel></Grid>
+<TextBlock Text="رابط البث (HTTP / HTTPS / M3U8 / MP4)" FontWeight="SemiBold"/>
+<TextBox x:Name="LiveChannelUrlBox" Padding="9" Margin="0,4,0,8" FlowDirection="LeftToRight"/>
+<TextBlock Text="رابط الشعار (اختياري)" FontWeight="SemiBold"/>
+<TextBox x:Name="LiveChannelLogoBox" Padding="9" Margin="0,4,0,8" FlowDirection="LeftToRight"/>
+<CheckBox x:Name="LiveChannelEnabledCheck" Content="إظهار القناة للعملاء" IsChecked="True" Margin="0,4,0,10"/>
+<WrapPanel>
+<Button Content="حفظ القناة" Click="SaveLiveChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#C9A24D" Foreground="#142D4A" FontWeight="Bold"/>
+<Button Content="قناة جديدة" Click="ClearLiveChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
+<Button Content="التحقق من الرابط" Click="TestLiveChannel_Click" Padding="14,8" Margin="0,0,6,6"/>
+<Button Content="تحديث القنوات" Click="LoadLiveChannels_Click" Padding="14,8" Margin="0,0,6,6"/>
+<Button Content="حذف القناة المحددة" Click="DeleteLiveChannel_Click" Padding="14,8" Margin="0,0,6,6" Background="#FCE8E8" Foreground="#9F2630"/>
+</WrapPanel>
+</StackPanel></Border>
+<TextBlock Text="القنوات المسجلة" FontSize="17" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
+<DataGrid x:Name="LiveChannelsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="LiveChannelsGrid_SelectionChanged" CanUserAddRows="False" Height="260" Margin="0,0,0,8">
+<DataGrid.Columns><DataGridTextColumn Header="اسم القناة" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="التصنيف" Binding="{Binding Category}" Width="110"/><DataGridTextColumn Header="الرابط" Binding="{Binding Url}" Width="2*"/><DataGridCheckBoxColumn Header="مفعلة" Binding="{Binding Enabled}" Width="65"/></DataGrid.Columns>
+</DataGrid>
+<TextBlock x:Name="LiveStreamStatusText" Text="أضف قناة جديدة أو اختر قناة من الجدول لتعديلها." Foreground="#526174" TextWrapping="Wrap" Margin="0,8,0,0"/>
+</StackPanel></ScrollViewer></TabItem>
 </TabControl>
 <StackPanel Grid.Row="2"><TextBlock x:Name="AddressBox" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="#142D4A"/><Button Content="نسخ رابط المشاهدة" Click="CopyAddress_Click" HorizontalAlignment="Center" Padding="10,5" Margin="0,2"/><TextBlock x:Name="LibraryBox" FontSize="12" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,4"/><TextBlock x:Name="CountText" FontSize="13" Foreground="#16834A" HorizontalAlignment="Center" Margin="0,4"/><TextBlock Text="المشاهدة متاحة للأجهزة المتصلة بالشبكة المحلية فقط." Foreground="#64748B" HorizontalAlignment="Center" Margin="0,6"/></StackPanel>
 </Grid></Window>
