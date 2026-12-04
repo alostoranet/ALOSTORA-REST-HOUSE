@@ -67,7 +67,8 @@ public sealed class LiveStreamSettingsService
   if(url.Length is <1 or >2048) throw new ArgumentException("رابط القناة مطلوب وبحد أقصى 2048 حرفاً.");
   if(!url.Contains("://",StringComparison.Ordinal)) url="http://"+url;
   if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme is not ("http" or "https")||string.IsNullOrWhiteSpace(uri.Host)) throw new ArgumentException("رابط القناة يجب أن يكون HTTP أو HTTPS صالحاً.");
-  if(logo.Length>2048 || (logo.Length>0 && !Uri.TryCreate(logo,UriKind.Absolute,out var logoUri) || logo.Length>0 && logoUri!.Scheme is not ("http" or "https"))) throw new ArgumentException("رابط الشعار غير صالح.");
+  if(logo.Length>2048) throw new ArgumentException("رابط الشعار غير صالح.");
+  if(logo.Length>0 && (!Uri.TryCreate(logo,UriKind.Absolute,out var logoUri) || logoUri.Scheme is not ("http" or "https"))) throw new ArgumentException("رابط الشعار يجب أن يكون HTTP أو HTTPS صالحاً.");
   lock(_gate)
   {
    var rows=List(); var id=string.IsNullOrWhiteSpace(request.Id)?Guid.NewGuid().ToString("N"):request.Id.Trim();
