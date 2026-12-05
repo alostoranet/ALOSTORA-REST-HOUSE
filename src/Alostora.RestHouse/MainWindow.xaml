@@ -458,8 +458,9 @@
 <TextBox x:Name="LiveChannelUrlBox" Padding="8" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="HTTP/HTTPS/HLS/RTSP/RTMP/UDP/TCP/SRT"/>
 <CheckBox x:Name="LiveChannelEnabledBox" Content="القناة مفعّلة وتظهر للعملاء" IsChecked="True" Margin="0,0,0,10"/>
 <WrapPanel>
+<Button Content="＋ إضافة قناة جديدة" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
 <Button Content="اختبار رابط المصدر" Click="TestLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#245B87" Foreground="White"/>
-<Button Content="حفظ القناة" Click="SaveLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
+<Button Content="حفظ القناة / التعديل" Click="SaveLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
 <Button Content="مسح الحقول" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7"/>
 <Button Content="حذف القناة المحددة" Click="DeleteLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#9F2630" Foreground="White"/>
 <Button Content="تحديث القائمة" Click="LoadLiveChannels_Click" Padding="12,8" Margin="0,0,7,7"/>
