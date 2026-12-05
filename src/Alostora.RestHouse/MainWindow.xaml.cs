@@ -62,7 +62,7 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
     {
         public string ViewersLabel => Stats.Viewers.ToString("N0");
         public string SourceSpeedLabel => Relay?.IsRunning == true
-            ? (Relay.SourceRateAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "بانتظار بيانات الوسائط")
+            ? (Relay.SourceMetricAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "غير متاح (صلاحيات ETW)")
             : "متوقف";
         public string SourceBytesLabel => Relay?.SourceMetricAvailable == true ? FormatStorageBytes(Relay.SourceBytes) : "غير متاح حالياً";
         public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
