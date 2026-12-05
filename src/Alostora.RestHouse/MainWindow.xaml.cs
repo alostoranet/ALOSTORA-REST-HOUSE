@@ -51,6 +51,13 @@ public partial class MainWindow : Window
         public string UpdatedAtLabel => UpdatedAtUtc == default ? "—" : UpdatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     }
     private sealed record LiveSourceTestAdmin(bool Success, string Message);
+    private sealed record LiveMonitorStats(int Viewers, long DeliveredBytes, double DeliveredMbps);
+    private sealed record LiveChannelMonitoringAdmin(string Id, string Name, bool IsEnabled, LiveMonitorStats Stats)
+    {
+        public string ViewersLabel => Stats.Viewers.ToString("N0");
+        public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
+        public string DeliveredBytesLabel => FormatStorageBytes(Stats.DeliveredBytes);
+    }
 
     private sealed record MultiMediaAdminItem(string Id, string Kind, string Title, string FileName, string RelativePath, long SizeBytes, string ModifiedUtc, string Url)
     {
@@ -104,7 +111,9 @@ public partial class MainWindow : Window
     private bool _customerMessagesInitialized;
     private bool _suppressVideoSeriesPickerEvent;
     private readonly DispatcherTimer _messageRefreshTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer _liveMonitoringTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _isRefreshingCustomerMessages;
+    private bool _isRefreshingLiveMonitoring;
 
     private async System.Threading.Tasks.Task InitializeManagementWindowSafelyAsync()
     {
@@ -120,6 +129,7 @@ public partial class MainWindow : Window
             ("الإعلانات المصورة", () => LoadCustomerAdsAsync()),
             ("إعدادات صفحة العملاء ورابط البث", LoadCustomerPageSettingsAsync),
             ("قنوات البث المباشر", LoadLiveChannelsAsync),
+            ("مراقبة البث المباشر", RefreshLiveMonitoringAsync),
             ("حد سرعة التنزيل", LoadDownloadSpeedLimitAsync),
             ("أدوات الوسائط", CheckMediaToolsAsync),
             ("المكتبات الإضافية", RefreshMultiMediaLibraryAsync),
@@ -190,7 +200,9 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await InitializeManagementWindowSafelyAsync();
         _messageRefreshTimer.Tick += async (_, _) => await RefreshCustomerMessagesSafelyAsync();
         _messageRefreshTimer.Start();
-        Closed += (_, _) => _messageRefreshTimer.Stop();
+        _liveMonitoringTimer.Tick += async (_, _) => await RefreshLiveMonitoringAsync();
+        _liveMonitoringTimer.Start();
+        Closed += (_, _) => { _messageRefreshTimer.Stop(); _liveMonitoringTimer.Stop(); };
     }
 
     private void Updates_Click(object sender, RoutedEventArgs e)
@@ -3176,11 +3188,35 @@ public partial class MainWindow : Window
             var channels = await _http.GetFromJsonAsync<LiveChannelAdmin[]>("/api/admin/live-channels") ?? Array.Empty<LiveChannelAdmin>();
             LiveChannelsGrid.ItemsSource = channels;
             LiveChannelStatusText.Text = $"القنوات المسجلة: {channels.Length}. رابط البث المحلي يستخدم المنفذ 8098.";
+            await RefreshLiveMonitoringAsync();
         }
         catch (Exception ex)
         {
             LiveChannelStatusText.Text = "تعذر تحميل قائمة القنوات: " + ex.Message;
         }
+    }
+
+    private async System.Threading.Tasks.Task RefreshLiveMonitoringAsync()
+    {
+        if (_isRefreshingLiveMonitoring) return;
+        _isRefreshingLiveMonitoring = true;
+        try
+        {
+            var rows = await _http.GetFromJsonAsync<LiveChannelMonitoringAdmin[]>("/api/admin/live-monitoring")
+                ?? Array.Empty<LiveChannelMonitoringAdmin>();
+            LiveMonitoringGrid.ItemsSource = rows;
+            var viewers = rows.Sum(x => x.Stats.Viewers);
+            var bytes = rows.Sum(x => x.Stats.DeliveredBytes);
+            var mbps = rows.Sum(x => x.Stats.DeliveredMbps);
+            LiveMonitoringSummaryText.Text =
+                $"المشاهدون النشطون الآن: {viewers:N0} جلسة | سرعة التوزيع المحلي: {mbps:0.00} Mbps | إجمالي البيانات المرسلة للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+        }
+        catch (Exception ex)
+        {
+            if (LiveMonitoringSummaryText is not null)
+                LiveMonitoringSummaryText.Text = "تعذر تحديث إحصائيات البث: " + ex.Message;
+        }
+        finally { _isRefreshingLiveMonitoring = false; }
     }
 
     private void LiveChannelsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
