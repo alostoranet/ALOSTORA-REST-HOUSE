@@ -21,11 +21,8 @@ public sealed class LiveRelayService : IDisposable
         public Process? Process;
         public DateTime LastRequestUtc = DateTime.UtcNow;
         public string? Error;
-        // Cumulative input media-packet bytes reported by this FFmpeg process.
-        public long SourceBytes;
-        public long LastSourceRateBytes;
-        public DateTime LastSourceRateUtc = DateTime.UtcNow;
-        public double SourceMbps;
+        // Bitrate advertised by the source metadata when the provider supplies it.
+        public long SourceBitrate;
     }
 
     private readonly LiveStreamSettingsService _settings;
@@ -85,7 +82,7 @@ public sealed class LiveRelayService : IDisposable
                     WorkingDirectory = relay.Directory
                 };
 
-                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-debug_ts", "-y" };
+                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y" };
                 if (channel.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     channel.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     args.AddRange(new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5" });
@@ -106,11 +103,6 @@ public sealed class LiveRelayService : IDisposable
                 process.ErrorDataReceived += (_, e) =>
                 {
                     if (string.IsNullOrWhiteSpace(e.Data)) return;
-                    if (TryReadInputPacketSize(e.Data, out var packetBytes))
-                    {
-                        Interlocked.Add(ref relay.SourceBytes, packetBytes);
-                        return;
-                    }
                     if (e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("invalid", StringComparison.OrdinalIgnoreCase))
@@ -129,10 +121,7 @@ public sealed class LiveRelayService : IDisposable
                     process.BeginErrorReadLine();
                     relay.Process = process;
                     relay.Error = null;
-                    Interlocked.Exchange(ref relay.SourceBytes, 0);
-                    relay.LastSourceRateBytes = 0;
-                    relay.LastSourceRateUtc = DateTime.UtcNow;
-                    relay.SourceMbps = 0;
+                    relay.SourceBitrate = Math.Max(0, codecs.Bitrate);
                 }
                 catch (Exception ex)
                 {
@@ -192,7 +181,7 @@ public sealed class LiveRelayService : IDisposable
     {
         if (!_relays.TryGetValue(id, out var relay))
             return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L,
-                sourceBytes = 0L, sourceMbps = 0d, sourceRateAvailable = false, error = (string?)null };
+                sourceMbps = 0d, sourceRateAvailable = false, error = (string?)null };
 
         var process = relay.Process;
         var running = process is not null && !HasExited(process);
@@ -200,17 +189,6 @@ public sealed class LiveRelayService : IDisposable
         if (running)
         {
             try { processId = process!.Id; } catch { }
-        }
-
-        var now = DateTime.UtcNow;
-        var sourceBytes = Interlocked.Read(ref relay.SourceBytes);
-        var elapsed = (now - relay.LastSourceRateUtc).TotalSeconds;
-        if (elapsed >= 0.5)
-        {
-            var delta = Math.Max(0, sourceBytes - relay.LastSourceRateBytes);
-            relay.SourceMbps = delta * 8d / elapsed / 1_000_000d;
-            relay.LastSourceRateBytes = sourceBytes;
-            relay.LastSourceRateUtc = now;
         }
 
         long bufferedBytes = 0;
@@ -227,21 +205,10 @@ public sealed class LiveRelayService : IDisposable
             isRunning = running,
             processId,
             bufferedHlsBytes = bufferedBytes,
-            sourceBytes,
-            sourceMbps = running ? relay.SourceMbps : 0d,
-            sourceRateAvailable = running && sourceBytes > 0,
+            sourceMbps = running ? relay.SourceBitrate / 1_000_000d : 0d,
+            sourceRateAvailable = running && relay.SourceBitrate > 0,
             error = relay.Error
         };
-    }
-
-    private static bool TryReadInputPacketSize(string line, out long bytes)
-    {
-        bytes = 0;
-        if (!line.Contains("demuxer ->", StringComparison.OrdinalIgnoreCase)) return false;
-        var match = System.Text.RegularExpressions.Regex.Match(
-            line, @"(?:pkt_size|size)\s*[:=]\s*(\d+)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        return match.Success && long.TryParse(match.Groups[1].Value, out bytes) && bytes > 0;
     }
 
     public string? GetLastError(string id) =>
@@ -307,15 +274,15 @@ public sealed class LiveRelayService : IDisposable
         catch (Exception ex) { return (false, "تعذر اختبار المصدر: " + ex.GetBaseException().Message); }
     }
 
-    private async Task<(string? Video, string? Audio)> ProbeCodecsAsync(string url, CancellationToken cancellationToken)
+    private async Task<(string? Video, string? Audio, long Bitrate)> ProbeCodecsAsync(string url, CancellationToken cancellationToken)
     {
         var ffprobe = ResolveFfprobe();
-        if (ffprobe is null) return (null, null);
+        if (ffprobe is null) return (null, null, 0);
         try
         {
             var start = new ProcessStartInfo { FileName = ffprobe, UseShellExecute = false,
                 RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-            foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", url })
+            foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name,bit_rate:format=bit_rate", "-of", "json", url })
                 start.ArgumentList.Add(arg);
             using var process = Process.Start(start);
             if (process is null) return (null, null);
@@ -327,13 +294,14 @@ public sealed class LiveRelayService : IDisposable
             catch
             {
                 try { if (!process.HasExited) process.Kill(true); } catch { }
-                return (null, null);
+                return (null, null, 0);
             }
             var output = await outputTask;
             _ = await errorTask;
-            if (process.ExitCode != 0) return (null, null);
+            if (process.ExitCode != 0) return (null, null, 0);
             using var doc = JsonDocument.Parse(output);
             string? video = null, audio = null;
+            long streamBitrate = 0;
             if (doc.RootElement.TryGetProperty("streams", out var streams))
                 foreach (var stream in streams.EnumerateArray())
                 {
@@ -341,10 +309,16 @@ public sealed class LiveRelayService : IDisposable
                     var codec = stream.TryGetProperty("codec_name", out var c) ? c.GetString() : null;
                     if (type == "video" && video is null) video = codec;
                     if (type == "audio" && audio is null) audio = codec;
+                    if (stream.TryGetProperty("bit_rate", out var streamRate) &&
+                        long.TryParse(streamRate.ToString(), out var parsedRate) && parsedRate > 0)
+                        streamBitrate += parsedRate;
                 }
-            return (video, audio);
+            if (streamBitrate == 0 && doc.RootElement.TryGetProperty("format", out var format) &&
+                format.TryGetProperty("bit_rate", out var formatRate))
+                long.TryParse(formatRate.ToString(), out streamBitrate);
+            return (video, audio, Math.Max(0, streamBitrate));
         }
-        catch { return (null, null); }
+        catch { return (null, null, 0); }
     }
 
     private string? ResolveFfmpeg()
