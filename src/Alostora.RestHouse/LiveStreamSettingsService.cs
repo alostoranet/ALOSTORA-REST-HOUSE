@@ -8,7 +8,8 @@ public sealed record LiveChannel(
     string Name,
     string Url,
     bool IsEnabled = true,
-    DateTime UpdatedAtUtc = default);
+    DateTime UpdatedAtUtc = default,
+    string? SectionId = null);
 
 /// <summary>
 /// Stores live-channel source URLs locally, separately from the rest-house catalog database.
@@ -58,7 +59,7 @@ public sealed class LiveStreamSettingsService
         lock (_sync) return _channels.FirstOrDefault(x => x.Id == id);
     }
 
-    public LiveChannel Save(string? id, string name, string url, bool isEnabled)
+    public LiveChannel Save(string? id, string name, string url, bool isEnabled, string? sectionId = null)
     {
         name = (name ?? string.Empty).Trim();
         url = (url ?? string.Empty).Trim();
@@ -76,7 +77,8 @@ public sealed class LiveStreamSettingsService
                 name,
                 url,
                 isEnabled,
-                DateTime.UtcNow);
+                DateTime.UtcNow,
+                string.IsNullOrWhiteSpace(sectionId) ? null : sectionId.Trim());
 
             if (existing is null) _channels.Add(channel);
             else _channels[_channels.FindIndex(x => x.Id == existing.Id)] = channel;
