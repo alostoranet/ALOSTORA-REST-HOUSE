@@ -456,6 +456,12 @@
 <TextBox x:Name="LiveChannelNameBox" Padding="8" Margin="0,4,0,8" MaxLength="100"/>
 <TextBlock Text="رابط المصدر الأصلي (يبقى داخل جهاز الإدارة)"/>
 <TextBox x:Name="LiveChannelUrlBox" Padding="8" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="HTTP/HTTPS/HLS/RTSP/RTMP/UDP/TCP/SRT"/>
+<TextBlock Text="غلاف القناة (اختياري)"/>
+<WrapPanel Margin="0,4,0,8">
+<Button Content="اختيار صورة الغلاف ورفعها" Click="UploadLiveChannelCover_Click" Padding="12,7" Margin="0,0,8,0"/>
+<TextBlock x:Name="LiveChannelCoverPathText" Text="لا يوجد غلاف محدد" VerticalAlignment="Center" Foreground="#64748B"/>
+</WrapPanel>
+<TextBlock Text="اختر القناة واحفظها أولاً، ثم ارفع الغلاف. الصيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت." FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8"/>
 <CheckBox x:Name="LiveChannelEnabledBox" Content="القناة مفعّلة وتظهر للعملاء" IsChecked="True" Margin="0,0,0,10"/>
 <WrapPanel>
 <Button Content="＋ إضافة قناة جديدة" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
