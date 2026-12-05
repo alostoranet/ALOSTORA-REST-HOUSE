@@ -171,6 +171,31 @@ public sealed class LiveRelayService : IDisposable
             relay.LastRequestUtc = DateTime.UtcNow;
     }
 
+    public object GetRuntimeSnapshot(string id)
+    {
+        if (!_relays.TryGetValue(id, out var relay))
+            return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L, error = (string?)null };
+
+        var process = relay.Process;
+        var running = process is not null && !HasExited(process);
+        int? processId = null;
+        if (running)
+        {
+            try { processId = process!.Id; } catch { }
+        }
+
+        long bufferedBytes = 0;
+        try
+        {
+            if (Directory.Exists(relay.Directory))
+                foreach (var file in Directory.EnumerateFiles(relay.Directory, "segment_*.ts"))
+                    try { bufferedBytes += new FileInfo(file).Length; } catch { }
+        }
+        catch { }
+
+        return new { isRunning = running, processId, bufferedHlsBytes = bufferedBytes, error = relay.Error };
+    }
+
     public string? GetLastError(string id) =>
         _relays.TryGetValue(id, out var relay) ? relay.Error : null;
 
