@@ -30,6 +30,7 @@ public sealed class SystemResourceMonitor
     private static extern bool GlobalMemoryStatusEx([In, Out] MemoryStatus buffer);
 
     private long _previousIdle, _previousKernel, _previousUser;
+    private bool _cpuInitialized;
     private long _previousReceived, _previousSent;
     private DateTime _previousSampleUtc = DateTime.UtcNow;
     private TimeSpan _previousProcessCpu;
@@ -86,6 +87,7 @@ public sealed class SystemResourceMonitor
         var idleNow = idle.Value; var kernelNow = kernel.Value; var userNow = user.Value;
         var idleDelta = idleNow - _previousIdle;
         var totalDelta = (kernelNow - _previousKernel) + (userNow - _previousUser);
+        if (!_cpuInitialized) { _previousIdle = idleNow; _previousKernel = kernelNow; _previousUser = userNow; _cpuInitialized = true; return 0; }
         _previousIdle = idleNow; _previousKernel = kernelNow; _previousUser = userNow;
         return totalDelta <= 0 ? 0 : Math.Clamp((totalDelta - idleDelta) * 100d / totalDelta, 0, 100);
     }
