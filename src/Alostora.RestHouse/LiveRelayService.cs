@@ -25,14 +25,16 @@ public sealed class LiveRelayService : IDisposable
         public long SourceBytes;
         public long LastSourceRateBytes;
         public DateTime LastSourceRateUtc = DateTime.UtcNow;
-        public double SourceMbps;\n        public bool SourceMetricAvailable;
+        public double SourceMbps;
+        public bool SourceMetricAvailable;
     }
 
     private readonly LiveStreamSettingsService _settings;
     private readonly string? _configuredFfmpeg;
     private readonly string _root;
     private readonly ConcurrentDictionary<string, Relay> _relays = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Timer _reaper;\n    private readonly SourceNetworkUsageMonitor _sourceUsage = new();
+    private readonly Timer _reaper;
+    private readonly SourceNetworkUsageMonitor _sourceUsage = new();
     private volatile bool _disposed;
 
     public LiveRelayService(LiveStreamSettingsService settings, string? configuredFfmpeg, string root)
@@ -134,6 +136,8 @@ public sealed class LiveRelayService : IDisposable
                         relay.LastSourceRateUtc = DateTime.UtcNow;
                         relay.SourceMbps = 0;
                     }
+                    relay.SourceMetricAvailable = _sourceUsage.RegisterProcess(
+                        process.Id, bytes => Interlocked.Add(ref relay.SourceBytes, bytes));
                 }
                 catch (Exception ex)
                 {
@@ -407,11 +411,13 @@ public sealed class LiveRelayService : IDisposable
         try { return process.HasExited; } catch { return true; }
     }
 
-    private static void StopProcess(Relay relay)
+    private void StopProcess(Relay relay)
     {
         var process = relay.Process;
         relay.Process = null;
+        relay.SourceMetricAvailable = false;
         if (process is null) return;
+        try { _sourceUsage.UnregisterProcess(process.Id); } catch { }
         try { if (!process.HasExited) process.Kill(true); } catch { }
         try { process.Dispose(); } catch { }
     }
@@ -421,6 +427,7 @@ public sealed class LiveRelayService : IDisposable
         _disposed = true;
         _reaper.Dispose();
         foreach (var relay in _relays.Values) StopProcess(relay);
+        _sourceUsage.Dispose();
         _relays.Clear();
     }
 }
