@@ -103,8 +103,8 @@ public sealed class LiveRelayService : IDisposable
                 args.AddRange(new[] { "-f", "hls", "-hls_time", "4", "-hls_list_size", "8",
                     "-hls_flags", "delete_segments+append_list+independent_segments",
                     "-hls_segment_filename", "segment_%06d.ts", Path.Combine(relay.Directory, "index.m3u8") });
-                // Source transport bytes are intentionally not inferred from remuxed media.
-                // A dedicated per-process network counter will populate SourceBytes later.
+                // Source receive bytes are counted separately by the ETW monitor after the process starts.
+                // Local HLS delivery is measured by the web server and is never added to SourceBytes.
                 foreach (var arg in args) start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
