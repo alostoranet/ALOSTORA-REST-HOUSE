@@ -237,7 +237,8 @@ public sealed class LiveRelayService : IDisposable
             bufferedHlsBytes = bufferedBytes,
             sourceBytes,
             sourceMbps = running ? relay.SourceMbps : 0d,
-            sourceRateAvailable = running && relay.SourceMetricAvailable,\n            sourceMetricAvailable = running && relay.SourceMetricAvailable,
+            sourceRateAvailable = running && relay.SourceMetricAvailable,
+            sourceMetricAvailable = running && relay.SourceMetricAvailable,
             error = relay.Error
         };
     }
