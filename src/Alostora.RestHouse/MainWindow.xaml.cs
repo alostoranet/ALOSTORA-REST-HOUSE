@@ -3252,10 +3252,19 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
             var bytes = rows.Sum(x => x.Stats.DeliveredBytes);
             var mbps = rows.Sum(x => x.Stats.DeliveredMbps);
             var activeRelays = rows.Count(x => x.Relay?.IsRunning == true);
+            var measuredRelays = rows.Where(x => x.Relay?.IsRunning == true && x.Relay.SourceMetricAvailable).ToArray();
+            var sourceBytes = measuredRelays.Sum(x => x.Relay!.SourceBytes);
+            var sourceMbps = measuredRelays.Sum(x => x.Relay!.SourceMbps);
+            var unmeasuredRelays = activeRelays - measuredRelays.Length;
+            var sourceStatus = activeRelays == 0
+                ? "لا توجد عمليات سحب نشطة"
+                : unmeasuredRelays == 0
+                    ? $"قياس المصدر: {sourceMbps:0.00} Mbps / {FormatStorageBytes(sourceBytes)}"
+                    : $"قياس المصدر متاح لـ {measuredRelays.Length}/{activeRelays} قناة";
             LiveMonitoringSummaryText.Text =
-                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | قياس سحب المصدر: غير متاح حالياً | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | {sourceStatus} | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
             if (SystemLiveSummaryText is not null)
-                SystemLiveSummaryText.Text = $"قياس سحب المصدر: غير متاح | البث: {activeRelays} | المشاهدون: {viewers:N0}";
+                SystemLiveSummaryText.Text = $"{sourceStatus} | البث: {activeRelays} | المشاهدون: {viewers:N0}";
         }
         catch (Exception ex)
         {
