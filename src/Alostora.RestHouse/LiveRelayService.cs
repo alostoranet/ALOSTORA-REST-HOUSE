@@ -285,7 +285,7 @@ public sealed class LiveRelayService : IDisposable
             foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name,bit_rate:format=bit_rate", "-of", "json", url })
                 start.ArgumentList.Add(arg);
             using var process = Process.Start(start);
-            if (process is null) return (null, null);
+            if (process is null) return (null, null, 0);
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
