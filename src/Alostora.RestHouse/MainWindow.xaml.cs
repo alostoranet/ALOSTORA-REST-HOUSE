@@ -57,14 +57,14 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
     private sealed record LiveSourceTestAdmin(bool Success, string Message);
     private sealed record LiveMonitorStats(int Viewers, long DeliveredBytes, double DeliveredMbps);
     private sealed record LiveRelayRuntimeStats(bool IsRunning, int? ProcessId, long BufferedHlsBytes,
-        long SourceBytes, double SourceMbps, bool SourceRateAvailable, string? Error);
+        long SourceBytes, double SourceMbps, bool SourceRateAvailable, bool SourceMetricAvailable, string? Error);
     private sealed record LiveChannelMonitoringAdmin(string Id, string Name, bool IsEnabled, LiveMonitorStats Stats, LiveRelayRuntimeStats? Relay)
     {
         public string ViewersLabel => Stats.Viewers.ToString("N0");
         public string SourceSpeedLabel => Relay?.IsRunning == true
             ? (Relay.SourceRateAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "بانتظار بيانات الوسائط")
             : "متوقف";
-        public string SourceBytesLabel => Relay?.SourceRateAvailable == true ? FormatStorageBytes(Relay.SourceBytes) : "غير متاح حالياً";
+        public string SourceBytesLabel => Relay?.SourceMetricAvailable == true ? FormatStorageBytes(Relay.SourceBytes) : "غير متاح حالياً";
         public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
         public string DeliveredBytesLabel => FormatStorageBytes(Stats.DeliveredBytes);
         public string RelayProcessLabel => Relay?.IsRunning == true ? $"FFmpeg #{Relay.ProcessId}" : "متوقف";
