@@ -484,6 +484,7 @@
 <DataGrid x:Name="LiveMonitoringGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="110" MaxHeight="260">
 <DataGrid.Columns>
 <DataGridTextColumn Header="القناة" Binding="{Binding Name}" Width="*"/>
+<DataGridTextColumn Header="سحب المصدر" Binding="{Binding RelayProcessLabel}" Width="115"/>
 <DataGridTextColumn Header="المشاهدون الآن" Binding="{Binding ViewersLabel}" Width="110"/>
 <DataGridTextColumn Header="سرعة التوزيع" Binding="{Binding DeliveredSpeedLabel}" Width="115"/>
 <DataGridTextColumn Header="حجم التوزيع" Binding="{Binding DeliveredBytesLabel}" Width="120"/>
