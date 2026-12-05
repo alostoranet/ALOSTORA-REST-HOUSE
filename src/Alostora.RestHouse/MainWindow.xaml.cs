@@ -3238,6 +3238,7 @@ public partial class MainWindow : Window
         LiveChannelNameBox.Clear();
         LiveChannelUrlBox.Clear();
         LiveChannelEnabledBox.IsChecked = true;
+        LiveChannelCoverPathText.Text = "لا يوجد غلاف محدد";
         LiveChannelStatusText.Text = "وضع إضافة قناة جديدة: أدخل الاسم ومسار البث ثم اضغط حفظ القناة.";
         LiveChannelNameBox.Focus();
     }
@@ -3266,6 +3267,53 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             LiveChannelStatusText.Text = "تعذر تنفيذ اختبار المصدر: " + ex.Message;
+        }
+    }
+
+    private async void UploadLiveChannelCover_Click(object sender, RoutedEventArgs e)
+    {
+        if (LiveChannelsGrid.SelectedItem is not LiveChannelAdmin selected)
+        {
+            LiveChannelStatusText.Text = "احفظ القناة أولاً ثم حددها من القائمة لرفع غلافها.";
+            return;
+        }
+        var dialog = new OpenFileDialog
+        {
+            Title = "اختر صورة غلاف القناة",
+            Filter = "صور الغلاف|*.jpg;*.jpeg;*.png;*.webp",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
+            if (bytes.LongLength > 5L * 1024 * 1024)
+            {
+                LiveChannelStatusText.Text = "حجم الغلاف يجب ألا يتجاوز 5 ميجابايت.";
+                return;
+            }
+            using var form = new MultipartFormDataContent();
+            var image = new ByteArrayContent(bytes);
+            var contentType = Path.GetExtension(dialog.FileName).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => "image/jpeg"
+            };
+            image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            form.Add(image, "image", Path.GetFileName(dialog.FileName));
+            var response = await _http.PostAsync("/api/admin/live-channels/" + Uri.EscapeDataString(selected.Id) + "/cover", form);
+            if (!response.IsSuccessStatusCode)
+            {
+                LiveChannelStatusText.Text = "تعذر رفع الغلاف: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            LiveChannelCoverPathText.Text = Path.GetFileName(dialog.FileName);
+            LiveChannelStatusText.Text = "تم رفع غلاف القناة وحفظه داخل بيانات الاستراحة.";
+        }
+        catch (Exception ex)
+        {
+            LiveChannelStatusText.Text = "تعذر رفع غلاف القناة: " + ex.Message;
         }
     }
 
