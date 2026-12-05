@@ -6,6 +6,7 @@ $appPath = Join-Path $root "src/Alostora.RestHouse/App.xaml.cs"
 $htmlPath = Join-Path $root "src/Alostora.RestHouse/wwwroot/index.html"
 $metadataPath = Join-Path $root "src/Alostora.RestHouse/VideoMetadataService.cs"
 $seriesPath = Join-Path $root "src/Alostora.RestHouse/SeriesCatalogService.cs"
+$liveCoverPath = Join-Path $root "src/Alostora.RestHouse/LiveCoverStorageService.cs"
 
 $xaml = Get-Content $xamlPath -Raw
 $code = Get-Content $codePath -Raw
@@ -13,6 +14,21 @@ $app = Get-Content $appPath -Raw
 $html = Get-Content $htmlPath -Raw
 $metadata = Get-Content $metadataPath -Raw
 $series = Get-Content $seriesPath -Raw
+$liveCover = Get-Content $liveCoverPath -Raw
+
+
+# Live channel artwork is uploaded safely, stored locally, and delivered to customers without exposing source URLs.
+if ($liveCover -notmatch 'MaximumImageBytess*=s*5Ls**s*1024s**s*1024' -or
+    $liveCover -notmatch 'HasValidSignature' -or
+    $app -notmatch 'new LiveCoverStorageService(root)' -or
+    $app -notmatch 'covers.Save("channel",id,stream,file.FileName)' -or
+    $app -notmatch 'coverUrl=covers.TryGet("channel"' -or
+    $xaml -notmatch 'Click="UploadLiveChannelCover_Click"' -or
+    $code -notmatch 'PostAsync("/api/admin/live-channels/" + Uri.EscapeDataString(selected.Id) + "/cover"' -or
+    $html -notmatch 'if(channel.coverUrl)') {
+    throw "Live channel cover upload, validation, or customer display is incomplete."
+}
+Write-Host "PASS: live channel artwork is validated, stored locally, and displayed in the customer channel list."
 
 # Every event wired in XAML must have a real code-behind handler.
 $events = [regex]::Matches($xaml, '\b(?:Click|SelectionChanged|Loaded|Checked|Unchecked|TextChanged|Drop|DragOver)="([A-Za-z_]\w*)"') |
@@ -47,6 +63,8 @@ $requiredRoutes = @(
     '/api/admin/profile/logo',
     '/api/profile',
     '/api/customer-settings',
+    '/api/live-channels/{id}/cover',
+    '/api/admin/live-channels/{id}/cover',
     '/api/admin/customer-settings',
     '/api/admin/series',
     '/api/admin/series/{seriesId}/direct-videos',
