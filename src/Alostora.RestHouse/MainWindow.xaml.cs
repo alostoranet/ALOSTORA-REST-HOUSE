@@ -46,7 +46,7 @@ public partial class MainWindow : Window
     }
 
     private sealed record MultiMediaScanResult(bool Scanned, string Kind, int Count, MultiMediaAdminItem[] Items);
-    private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool IsEnabled, DateTime UpdatedAtUtc)
+    private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool IsEnabled, DateTime UpdatedAtUtc, string? CoverUrl = null)
     {
         public string UpdatedAtLabel => UpdatedAtUtc == default ? "—" : UpdatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     }
@@ -3228,6 +3228,7 @@ public partial class MainWindow : Window
         LiveChannelNameBox.Text = channel.Name;
         LiveChannelUrlBox.Text = channel.Url;
         LiveChannelEnabledBox.IsChecked = channel.IsEnabled;
+        LiveChannelCoverPathText.Text = string.IsNullOrWhiteSpace(channel.CoverUrl) ? "لا يوجد غلاف محدد" : "يوجد غلاف محفوظ للقناة";
         LiveChannelStatusText.Text = "تم تحديد القناة «" + channel.Name + "». يمكنك تعديل بياناتها ثم حفظها.";
     }
 
