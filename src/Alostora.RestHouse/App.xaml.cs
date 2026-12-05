@@ -29,7 +29,8 @@ public sealed record RelinkEpisodeRequest(string VideoId);
 public sealed record SaveDirectVideoRequest(string VideoId, string? Title);
 public sealed record UpdateEpisodeRequest(int EpisodeNumber, string? Title);
 public sealed record PreparePlaybackRequest(int? AudioStreamIndex);
-public sealed record LiveChannelRequest(string? Id, string Name, string Url, bool IsEnabled = true);
+public sealed record LiveChannelRequest(string? Id, string Name, string Url, bool IsEnabled = true, string? SectionId = null);
+public sealed record LiveSectionRequest(string? Id, string Name, bool IsEnabled = true);
 public sealed record LiveSourceTestRequest(string Url);
 
 public partial class App : Application
@@ -130,11 +131,13 @@ public partial class App : Application
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
    var liveSettings = new LiveStreamSettingsService(root);
+   var liveSections = new LiveSectionService(root);
    var liveCovers = new LiveCoverStorageService(root);
    _liveRelay = new LiveRelayService(liveSettings, settings.FfmpegPath, Path.Combine(root,"LiveRelay"));
    _liveViewerTracker = new LiveViewerTracker();
    builder.Services.AddSingleton(_liveViewerTracker);
    builder.Services.AddSingleton(liveSettings);
+   builder.Services.AddSingleton(liveSections);
    builder.Services.AddSingleton(liveCovers);
    builder.Services.AddSingleton(_liveRelay);
    builder.Services.AddSingleton<MetadataLookupService>();
@@ -270,7 +273,47 @@ public partial class App : Application
    });
    _server.MapGet("/api/health",()=>Results.Ok(new{name="ALOSTORA REST HOUSE",status="running",version="0.3.0"}));
    _server.MapGet("/api/profile",(RestHouseProfileService profile)=>Results.Ok(profile.Load()));
-   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live,LiveCoverStorageService covers)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8",coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null})));
+   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live,LiveSectionService sections,LiveCoverStorageService covers)=>
+   {
+    var sectionNames=sections.List(enabledOnly:true).ToDictionary(x=>x.Id,x=>x.Name);
+    return Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,sectionId=x.SectionId,sectionName=x.SectionId is not null&&sectionNames.TryGetValue(x.SectionId,out var sectionName)?sectionName:null,streamUrl=$"/live/{x.Id}/index.m3u8",coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null}));
+   });
+   _server.MapGet("/api/live-sections",(LiveSectionService sections,LiveCoverStorageService covers)=>Results.Ok(sections.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,coverUrl=covers.TryGet("section",x.Id,out _,out _)?$"/api/live-sections/{x.Id}/cover":null})));
+   _server.MapGet("/api/live-sections/{id}/cover",(string id,LiveCoverStorageService covers)=>
+    covers.TryGet("section",id,out var path,out var contentType)?Results.File(path,contentType,enableRangeProcessing:true):Results.NotFound());
+   _server.MapGet("/api/admin/live-sections",(HttpContext c,LiveSectionService sections,LiveCoverStorageService covers)=>
+    IsAdmin(c)?Results.Ok(sections.List().Select(x=>new{id=x.Id,name=x.Name,isEnabled=x.IsEnabled,sortOrder=x.SortOrder,updatedAtUtc=x.UpdatedAtUtc,coverUrl=covers.TryGet("section",x.Id,out _,out _)?$"/api/live-sections/{x.Id}/cover":null})):Results.NotFound());
+   _server.MapPost("/api/admin/live-sections",(HttpContext c,LiveSectionRequest request,LiveSectionService sections)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    if(request is null)return Results.BadRequest(new{error="بيانات القسم غير صالحة."});
+    try{return Results.Ok(new{saved=true,section=sections.Save(request.Id,request.Name,request.IsEnabled)});}
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ القسم.",statusCode:500);}
+   });
+   _server.MapDelete("/api/admin/live-sections/{id}",(HttpContext c,string id,LiveSectionService sections)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    return sections.Delete(id)?Results.Ok(new{deleted=true}):Results.NotFound();
+   });
+   _server.MapPost("/api/admin/live-sections/{id}/cover",async (HttpContext c,string id,LiveSectionService sections,LiveCoverStorageService covers)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    if(!sections.List().Any(x=>x.Id==id))return Results.NotFound();
+    if(c.Request.ContentLength is > 6*1024*1024)return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    if(!c.Request.HasFormContentType)return Results.BadRequest(new{error="اختر ملف صورة للغلاف."});
+    try
+    {
+     var form=await c.Request.ReadFormAsync(c.RequestAborted);
+     var file=form.Files.GetFile("image");
+     if(file is null||file.Length<=0||file.Length>LiveCoverStorageService.MaximumImageBytes)return Results.BadRequest(new{error="اختر صورة لا يتجاوز حجمها 5 ميجابايت."});
+     await using var stream=file.OpenReadStream();
+     covers.Save("section",id,stream,file.FileName);
+     return Results.Ok(new{saved=true,coverUrl=$"/api/live-sections/{id}/cover"});
+    }
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ غلاف القسم.",statusCode:500);}
+   });
    _server.MapGet("/api/live-channels/{id}/cover",(string id,LiveCoverStorageService covers)=>
     covers.TryGet("channel",id,out var path,out var contentType)?Results.File(path,contentType,enableRangeProcessing:true):Results.NotFound());
    _server.MapPost("/api/admin/live-channels/{id}/cover",async (HttpContext c,string id,LiveStreamSettingsService live,LiveCoverStorageService covers)=>
@@ -292,14 +335,15 @@ public partial class App : Application
     catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
     catch(IOException){return Results.Problem("تعذر حفظ غلاف القناة.",statusCode:500);}
    });
-   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live,LiveCoverStorageService covers)=>IsAdmin(c)?Results.Ok(live.List().Select(x=>new{id=x.Id,name=x.Name,url=x.Url,isEnabled=x.IsEnabled,updatedAtUtc=x.UpdatedAtUtc,coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null})):Results.NotFound());
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live,LiveCoverStorageService covers)=>IsAdmin(c)?Results.Ok(live.List().Select(x=>new{id=x.Id,name=x.Name,url=x.Url,isEnabled=x.IsEnabled,updatedAtUtc=x.UpdatedAtUtc,sectionId=x.SectionId,coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null})):Results.NotFound());
    _server.MapGet("/api/admin/live-monitoring",(HttpContext c,LiveStreamSettingsService live,LiveViewerTracker monitor)=>
     IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id),relay=_liveRelay?.GetRuntimeSnapshot(channel.Id)})):Results.NotFound());
-   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
+   _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live,LiveSectionService sections)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
     if(request is null)return Results.BadRequest(new{error="بيانات القناة غير صالحة."});
-    try{return Results.Ok(new{saved=true,channel=live.Save(request.Id,request.Name,request.Url,request.IsEnabled)});}
+    if(!string.IsNullOrWhiteSpace(request.SectionId)&&!sections.List().Any(x=>x.Id==request.SectionId))return Results.BadRequest(new{error="القسم المحدد غير موجود. اختر قسماً صالحاً أو اترك الحقل فارغاً."});
+    try{return Results.Ok(new{saved=true,channel=live.Save(request.Id,request.Name,request.Url,request.IsEnabled,request.SectionId)});}
     catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
     catch(IOException){return Results.Problem("تعذر حفظ بيانات القناة.",statusCode:500);}
    });
