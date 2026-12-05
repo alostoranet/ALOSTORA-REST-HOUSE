@@ -21,6 +21,11 @@ public sealed class LiveRelayService : IDisposable
         public Process? Process;
         public DateTime LastRequestUtc = DateTime.UtcNow;
         public string? Error;
+        // Cumulative input media-packet bytes reported by this FFmpeg process.
+        public long SourceBytes;
+        public long LastSourceRateBytes;
+        public DateTime LastSourceRateUtc = DateTime.UtcNow;
+        public double SourceMbps;
     }
 
     private readonly LiveStreamSettingsService _settings;
@@ -80,7 +85,7 @@ public sealed class LiveRelayService : IDisposable
                     WorkingDirectory = relay.Directory
                 };
 
-                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y" };
+                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-debug_ts", "-y" };
                 if (channel.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     channel.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     args.AddRange(new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5" });
@@ -100,7 +105,15 @@ public sealed class LiveRelayService : IDisposable
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
                 process.ErrorDataReceived += (_, e) =>
                 {
-                    if (!string.IsNullOrWhiteSpace(e.Data))
+                    if (string.IsNullOrWhiteSpace(e.Data)) return;
+                    if (TryReadInputPacketSize(e.Data, out var packetBytes))
+                    {
+                        Interlocked.Add(ref relay.SourceBytes, packetBytes);
+                        return;
+                    }
+                    if (e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                        e.Data.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+                        e.Data.Contains("invalid", StringComparison.OrdinalIgnoreCase))
                     {
                         lock (relay) relay.Error = e.Data.Length > 1200 ? e.Data[^1200..] : e.Data;
                     }
@@ -116,6 +129,10 @@ public sealed class LiveRelayService : IDisposable
                     process.BeginErrorReadLine();
                     relay.Process = process;
                     relay.Error = null;
+                    Interlocked.Exchange(ref relay.SourceBytes, 0);
+                    relay.LastSourceRateBytes = 0;
+                    relay.LastSourceRateUtc = DateTime.UtcNow;
+                    relay.SourceMbps = 0;
                 }
                 catch (Exception ex)
                 {
@@ -174,7 +191,8 @@ public sealed class LiveRelayService : IDisposable
     public object GetRuntimeSnapshot(string id)
     {
         if (!_relays.TryGetValue(id, out var relay))
-            return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L, error = (string?)null };
+            return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L,
+                sourceBytes = 0L, sourceMbps = 0d, sourceRateAvailable = false, error = (string?)null };
 
         var process = relay.Process;
         var running = process is not null && !HasExited(process);
@@ -182,6 +200,17 @@ public sealed class LiveRelayService : IDisposable
         if (running)
         {
             try { processId = process!.Id; } catch { }
+        }
+
+        var now = DateTime.UtcNow;
+        var sourceBytes = Interlocked.Read(ref relay.SourceBytes);
+        var elapsed = (now - relay.LastSourceRateUtc).TotalSeconds;
+        if (elapsed >= 0.5)
+        {
+            var delta = Math.Max(0, sourceBytes - relay.LastSourceRateBytes);
+            relay.SourceMbps = delta * 8d / elapsed / 1_000_000d;
+            relay.LastSourceRateBytes = sourceBytes;
+            relay.LastSourceRateUtc = now;
         }
 
         long bufferedBytes = 0;
@@ -193,7 +222,26 @@ public sealed class LiveRelayService : IDisposable
         }
         catch { }
 
-        return new { isRunning = running, processId, bufferedHlsBytes = bufferedBytes, error = relay.Error };
+        return new
+        {
+            isRunning = running,
+            processId,
+            bufferedHlsBytes = bufferedBytes,
+            sourceBytes,
+            sourceMbps = running ? relay.SourceMbps : 0d,
+            sourceRateAvailable = running && sourceBytes > 0,
+            error = relay.Error
+        };
+    }
+
+    private static bool TryReadInputPacketSize(string line, out long bytes)
+    {
+        bytes = 0;
+        if (!line.Contains("demuxer ->", StringComparison.OrdinalIgnoreCase)) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(
+            line, @"(?:pkt_size|size)\s*[:=]\s*(\d+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return match.Success && long.TryParse(match.Groups[1].Value, out bytes) && bytes > 0;
     }
 
     public string? GetLastError(string id) =>
