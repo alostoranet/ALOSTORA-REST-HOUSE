@@ -474,6 +474,21 @@
 <DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
 </DataGrid.Columns>
 </DataGrid>
+<Border Background="#EAF2FA" CornerRadius="9" Padding="12" Margin="0,14,0,8">
+<StackPanel>
+<TextBlock Text="مراقبة المشاهدة والتوزيع المحلي" FontSize="16" FontWeight="Bold" Foreground="#142D4A"/>
+<TextBlock x:Name="LiveMonitoringSummaryText" Text="جارٍ جمع إحصائيات المشاهدة..." Foreground="#245B87" TextWrapping="Wrap" Margin="0,6,0,0"/>
+<TextBlock Text="سرعة وحجم الإرسال المحليين تُحسب من ملفات HLS التي يرسلها السيرفر للعملاء. لا تمثل هذه القراءة حجم السحب من الإنترنت؛ قياس بايتات المصدر بدقة يحتاج عدّاداً مستقلاً لاتصال FFmpeg." Foreground="#80551A" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"/>
+</StackPanel>
+</Border>
+<DataGrid x:Name="LiveMonitoringGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="110" MaxHeight="260">
+<DataGrid.Columns>
+<DataGridTextColumn Header="القناة" Binding="{Binding Name}" Width="*"/>
+<DataGridTextColumn Header="المشاهدون الآن" Binding="{Binding ViewersLabel}" Width="110"/>
+<DataGridTextColumn Header="سرعة التوزيع" Binding="{Binding DeliveredSpeedLabel}" Width="115"/>
+<DataGridTextColumn Header="حجم التوزيع" Binding="{Binding DeliveredBytesLabel}" Width="120"/>
+</DataGrid.Columns>
+</DataGrid>
 <Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0">
 <TextBlock Text="تنبيه: وجود القناة في القائمة لا يعني أن البث يعمل بعد. يجب نجاح اختبار المصدر، ثم تجربة المشاهدة من جهاز عميل على الشبكة. لم نعتمد بعد قدرة 200 مشاهد إلا بعد اختبار فعلي." Foreground="#80551A" TextWrapping="Wrap"/>
 </Border>
