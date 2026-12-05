@@ -118,6 +118,8 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
     private bool _suppressVideoSeriesPickerEvent;
     private readonly DispatcherTimer _messageRefreshTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _liveMonitoringTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _systemMonitorTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly SystemResourceMonitor _systemResourceMonitor = new();
     private bool _isRefreshingCustomerMessages;
     private bool _isRefreshingLiveMonitoring;
 
@@ -208,7 +210,10 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
         _messageRefreshTimer.Start();
         _liveMonitoringTimer.Tick += async (_, _) => await RefreshLiveMonitoringAsync();
         _liveMonitoringTimer.Start();
-        Closed += (_, _) => { _messageRefreshTimer.Stop(); _liveMonitoringTimer.Stop(); };
+        _systemMonitorTimer.Tick += (_, _) => RefreshSystemMonitor();
+        _systemMonitorTimer.Start();
+        Loaded += (_, _) => RefreshSystemMonitor();
+        Closed += (_, _) => { _messageRefreshTimer.Stop(); _liveMonitoringTimer.Stop(); _systemMonitorTimer.Stop(); };
     }
 
     private void Updates_Click(object sender, RoutedEventArgs e)
@@ -3203,6 +3208,32 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
         }
     }
 
+    private void RefreshSystemMonitor()
+    {
+        try
+        {
+            var snapshot = _systemResourceMonitor.Sample(_root);
+            var process = Process.GetCurrentProcess();
+            SystemCpuText.Text = $"{snapshot.CpuPercent:0}%";
+            SystemCpuDetailText.Text = $"الجهاز: {Environment.ProcessorCount} منطقية";
+            SystemMemoryText.Text = $"{snapshot.MemoryLoadPercent}%";
+            SystemMemoryDetailText.Text = $"{FormatStorageBytes((long)snapshot.UsedMemoryBytes)} مستخدم / {FormatStorageBytes((long)snapshot.AvailableMemoryBytes)} متاح";
+            SystemDiskText.Text = snapshot.DiskTotalBytes > 0 ? $"{100d * (snapshot.DiskTotalBytes - snapshot.DiskFreeBytes) / snapshot.DiskTotalBytes:0}%" : "غير متاح";
+            SystemDiskDetailText.Text = snapshot.DiskTotalBytes > 0 ? $"{FormatStorageBytes(snapshot.DiskFreeBytes)} متاح من {FormatStorageBytes(snapshot.DiskTotalBytes)}" : "تعذر قراءة قرص التطبيق";
+            SystemNetworkText.Text = $"{snapshot.NetworkReceiveMbps:0.00} / {snapshot.NetworkSendMbps:0.00}";
+            SystemNetworkDetailText.Text = "استقبال / إرسال Mbps";
+            SystemAppCpuText.Text = $"{snapshot.AppCpuPercent:0.0}%";
+            SystemAppMemoryText.Text = $"RAM التطبيق: {FormatStorageBytes(process.WorkingSet64)}";
+            SystemUptimeText.Text = $"{(int)snapshot.SystemUptime.TotalDays}ي {snapshot.SystemUptime.Hours:00}:{snapshot.SystemUptime.Minutes:00}";
+            SystemMonitorHostText.Text = $"{Environment.MachineName} | {Environment.OSVersion.VersionString}";
+            SystemMonitorStatusText.Text = $"آخر تحديث: {DateTime.Now:HH:mm:ss} | تتحدث المؤشرات كل ثانيتين";
+        }
+        catch (Exception ex)
+        {
+            SystemMonitorStatusText.Text = "تعذر قراءة بعض بيانات الجهاز: " + ex.Message;
+        }
+    }
+
     private async System.Threading.Tasks.Task RefreshLiveMonitoringAsync()
     {
         if (_isRefreshingLiveMonitoring) return;
@@ -3218,6 +3249,7 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
             var activeRelays = rows.Count(x => x.Relay?.IsRunning == true);
             LiveMonitoringSummaryText.Text =
                 $"المشاهدون النشطون الآن: {viewers:N0} جلسة | عمليات FFmpeg النشطة: {activeRelays} (المفترض عملية واحدة لكل قناة نشطة) | سرعة التوزيع المحلي: {mbps:0.00} Mbps | إجمالي البيانات المرسلة للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+            if (SystemLiveSummaryText is not null) SystemLiveSummaryText.Text = $"البث: {activeRelays} قناة تعمل | المشاهدون الآن: {viewers:N0}";
         }
         catch (Exception ex)
         {
