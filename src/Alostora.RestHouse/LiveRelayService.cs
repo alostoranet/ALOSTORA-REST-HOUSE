@@ -25,14 +25,14 @@ public sealed class LiveRelayService : IDisposable
         public long SourceBytes;
         public long LastSourceRateBytes;
         public DateTime LastSourceRateUtc = DateTime.UtcNow;
-        public double SourceMbps;
+        public double SourceMbps;\n        public bool SourceMetricAvailable;
     }
 
     private readonly LiveStreamSettingsService _settings;
     private readonly string? _configuredFfmpeg;
     private readonly string _root;
     private readonly ConcurrentDictionary<string, Relay> _relays = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Timer _reaper;
+    private readonly Timer _reaper;\n    private readonly SourceNetworkUsageMonitor _sourceUsage = new();
     private volatile bool _disposed;
 
     public LiveRelayService(LiveStreamSettingsService settings, string? configuredFfmpeg, string root)
@@ -233,7 +233,7 @@ public sealed class LiveRelayService : IDisposable
             bufferedHlsBytes = bufferedBytes,
             sourceBytes,
             sourceMbps = running ? relay.SourceMbps : 0d,
-            sourceRateAvailable = running && sourceBytes > 0,
+            sourceRateAvailable = running && relay.SourceMetricAvailable && sourceBytes > 0,
             error = relay.Error
         };
     }
