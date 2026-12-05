@@ -21,6 +21,12 @@ public sealed class LiveRelayService : IDisposable
         public Process? Process;
         public DateTime LastRequestUtc = DateTime.UtcNow;
         public string? Error;
+        // Input media packet counters parsed from FFmpeg demuxer diagnostics.
+        public long SourceBytes;
+        public long LastSourceRateBytes;
+        public DateTime LastSourceRateUtc = DateTime.UtcNow;
+        public double SourceMbps;
+        public bool SourceMetricAvailable;
     }
 
     private readonly LiveStreamSettingsService _settings;
@@ -28,6 +34,7 @@ public sealed class LiveRelayService : IDisposable
     private readonly string _root;
     private readonly ConcurrentDictionary<string, Relay> _relays = new(StringComparer.OrdinalIgnoreCase);
     private readonly Timer _reaper;
+    private readonly SourceNetworkUsageMonitor _sourceUsage = new();
     private volatile bool _disposed;
 
     public LiveRelayService(LiveStreamSettingsService settings, string? configuredFfmpeg, string root)
@@ -76,6 +83,7 @@ public sealed class LiveRelayService : IDisposable
                     FileName = ffmpeg,
                     UseShellExecute = false,
                     RedirectStandardError = true,
+                    RedirectStandardOutput = false,
                     CreateNoWindow = true,
                     WorkingDirectory = relay.Directory
                 };
@@ -95,12 +103,17 @@ public sealed class LiveRelayService : IDisposable
                 args.AddRange(new[] { "-f", "hls", "-hls_time", "4", "-hls_list_size", "8",
                     "-hls_flags", "delete_segments+append_list+independent_segments",
                     "-hls_segment_filename", "segment_%06d.ts", Path.Combine(relay.Directory, "index.m3u8") });
+                // Source receive bytes are counted separately by the ETW monitor after the process starts.
+                // Local HLS delivery is measured by the web server and is never added to SourceBytes.
                 foreach (var arg in args) start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
                 process.ErrorDataReceived += (_, e) =>
                 {
-                    if (!string.IsNullOrWhiteSpace(e.Data))
+                    if (string.IsNullOrWhiteSpace(e.Data)) return;
+                    if (e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                        e.Data.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+                        e.Data.Contains("invalid", StringComparison.OrdinalIgnoreCase))
                     {
                         lock (relay) relay.Error = e.Data.Length > 1200 ? e.Data[^1200..] : e.Data;
                     }
@@ -116,6 +129,15 @@ public sealed class LiveRelayService : IDisposable
                     process.BeginErrorReadLine();
                     relay.Process = process;
                     relay.Error = null;
+                    Interlocked.Exchange(ref relay.SourceBytes, 0);
+                    lock (relay)
+                    {
+                        relay.LastSourceRateBytes = 0;
+                        relay.LastSourceRateUtc = DateTime.UtcNow;
+                        relay.SourceMbps = 0;
+                    }
+                    relay.SourceMetricAvailable = _sourceUsage.RegisterProcess(
+                        process.Id, bytes => Interlocked.Add(ref relay.SourceBytes, bytes));
                 }
                 catch (Exception ex)
                 {
@@ -169,6 +191,56 @@ public sealed class LiveRelayService : IDisposable
     {
         if (_relays.TryGetValue(id, out var relay))
             relay.LastRequestUtc = DateTime.UtcNow;
+    }
+
+    public object GetRuntimeSnapshot(string id)
+    {
+        if (!_relays.TryGetValue(id, out var relay))
+            return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L,
+                sourceMbps = 0d, sourceRateAvailable = false, sourceMetricAvailable = false, error = (string?)null };
+
+        var process = relay.Process;
+        var running = process is not null && !HasExited(process);
+        int? processId = null;
+        if (running)
+        {
+            try { processId = process!.Id; } catch { }
+        }
+
+        var sourceBytes = Interlocked.Read(ref relay.SourceBytes);
+        lock (relay)
+        {
+            var now = DateTime.UtcNow;
+            var elapsed = (now - relay.LastSourceRateUtc).TotalSeconds;
+            if (elapsed >= 0.5)
+            {
+                var delta = Math.Max(0, sourceBytes - relay.LastSourceRateBytes);
+                relay.SourceMbps = delta * 8d / elapsed / 1_000_000d;
+                relay.LastSourceRateBytes = sourceBytes;
+                relay.LastSourceRateUtc = now;
+            }
+        }
+
+        long bufferedBytes = 0;
+        try
+        {
+            if (Directory.Exists(relay.Directory))
+                foreach (var file in Directory.EnumerateFiles(relay.Directory, "segment_*.ts"))
+                    try { bufferedBytes += new FileInfo(file).Length; } catch { }
+        }
+        catch { }
+
+        return new
+        {
+            isRunning = running,
+            processId,
+            bufferedHlsBytes = bufferedBytes,
+            sourceBytes,
+            sourceMbps = running ? relay.SourceMbps : 0d,
+            sourceRateAvailable = running && relay.SourceMetricAvailable,
+            sourceMetricAvailable = running && relay.SourceMetricAvailable,
+            error = relay.Error
+        };
     }
 
     public string? GetLastError(string id) =>
@@ -234,18 +306,18 @@ public sealed class LiveRelayService : IDisposable
         catch (Exception ex) { return (false, "تعذر اختبار المصدر: " + ex.GetBaseException().Message); }
     }
 
-    private async Task<(string? Video, string? Audio)> ProbeCodecsAsync(string url, CancellationToken cancellationToken)
+    private async Task<(string? Video, string? Audio, long Bitrate)> ProbeCodecsAsync(string url, CancellationToken cancellationToken)
     {
         var ffprobe = ResolveFfprobe();
-        if (ffprobe is null) return (null, null);
+        if (ffprobe is null) return (null, null, 0);
         try
         {
             var start = new ProcessStartInfo { FileName = ffprobe, UseShellExecute = false,
                 RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-            foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", url })
+            foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name,bit_rate:format=bit_rate", "-of", "json", url })
                 start.ArgumentList.Add(arg);
             using var process = Process.Start(start);
-            if (process is null) return (null, null);
+            if (process is null) return (null, null, 0);
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -254,13 +326,14 @@ public sealed class LiveRelayService : IDisposable
             catch
             {
                 try { if (!process.HasExited) process.Kill(true); } catch { }
-                return (null, null);
+                return (null, null, 0);
             }
             var output = await outputTask;
             _ = await errorTask;
-            if (process.ExitCode != 0) return (null, null);
+            if (process.ExitCode != 0) return (null, null, 0);
             using var doc = JsonDocument.Parse(output);
             string? video = null, audio = null;
+            long streamBitrate = 0;
             if (doc.RootElement.TryGetProperty("streams", out var streams))
                 foreach (var stream in streams.EnumerateArray())
                 {
@@ -268,10 +341,16 @@ public sealed class LiveRelayService : IDisposable
                     var codec = stream.TryGetProperty("codec_name", out var c) ? c.GetString() : null;
                     if (type == "video" && video is null) video = codec;
                     if (type == "audio" && audio is null) audio = codec;
+                    if (stream.TryGetProperty("bit_rate", out var streamRate) &&
+                        long.TryParse(streamRate.ToString(), out var parsedRate) && parsedRate > 0)
+                        streamBitrate += parsedRate;
                 }
-            return (video, audio);
+            if (streamBitrate == 0 && doc.RootElement.TryGetProperty("format", out var format) &&
+                format.TryGetProperty("bit_rate", out var formatRate))
+                long.TryParse(formatRate.ToString(), out streamBitrate);
+            return (video, audio, Math.Max(0, streamBitrate));
         }
-        catch { return (null, null); }
+        catch { return (null, null, 0); }
     }
 
     private string? ResolveFfmpeg()
@@ -333,11 +412,13 @@ public sealed class LiveRelayService : IDisposable
         try { return process.HasExited; } catch { return true; }
     }
 
-    private static void StopProcess(Relay relay)
+    private void StopProcess(Relay relay)
     {
         var process = relay.Process;
         relay.Process = null;
+        relay.SourceMetricAvailable = false;
         if (process is null) return;
+        try { _sourceUsage.UnregisterProcess(process.Id); } catch { }
         try { if (!process.HasExited) process.Kill(true); } catch { }
         try { process.Dispose(); } catch { }
     }
@@ -347,6 +428,7 @@ public sealed class LiveRelayService : IDisposable
         _disposed = true;
         _reaper.Dispose();
         foreach (var relay in _relays.Values) StopProcess(relay);
+        _sourceUsage.Dispose();
         _relays.Clear();
     }
 }

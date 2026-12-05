@@ -85,7 +85,8 @@ header.is-inner-page #headerBackNav{background:linear-gradient(135deg,#203d55,#1
 /* Compact three-column catalogue on phones; keep desktop rails unchanged. */
 @media(max-width:600px){
  main{padding:14px 10px 26px}
- .catalog-grid{display:flex;flex-wrap:wrap;gap:9px;overflow-x:visible;overflow-y:visible;scroll-snap-type:none;padding:3px 0 12px}
+ .live-channel-section{grid-column:1/-1;min-width:0}.live-section-channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.live-channel-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:center;min-width:0}.live-channel-card img{display:block}
+.catalog-grid{display:flex;flex-wrap:wrap;gap:9px;overflow-x:visible;overflow-y:visible;scroll-snap-type:none;padding:3px 0 12px}
  .catalog-grid>.catalog-card{flex:0 0 calc((100% - 18px)/3);width:calc((100% - 18px)/3);min-width:0;scroll-snap-align:none;padding:5px;gap:5px;border-radius:10px}
  .catalog-grid>.catalog-empty{flex:0 0 100%;width:100%}
  .catalog-grid .catalog-open-button{gap:5px}
@@ -671,26 +672,80 @@ function createViewerId(){try{if(window.crypto&&typeof crypto.randomUUID==='func
 let viewerId='';try{viewerId=localStorage.getItem('alostora-viewer')||'';if(!viewerId){viewerId=createViewerId();localStorage.setItem('alostora-viewer',viewerId);}}catch{viewerId=createViewerId();}
 let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('alostora-favorites')||'[]'));}catch{}
 let activeVideo=null,loadedVideoId=null,items=[],seriesItems=[],categories=[],mediaItems=[],activeMediaKind="all",progressRows=[],watchHistoryRows=[],downloadRows=[],saveTimer=null,playbackGeneration=0,catalogStack=[],catalogPage={type:'home'};const player=document.querySelector('#player');
-let localLiveChannels=[],localLiveHls=null;
+let localLiveChannels=[],localLiveSections=[],localLiveHls=null,localLiveHeartbeatTimer=null,localLiveActiveChannelId=null,localLiveHeartbeatUrl=null,localLiveSessionId=createViewerId();
 const localLivePlayer=document.querySelector('#localLivePlayer');
+function stopLocalLiveHeartbeat(){
+ if(localLiveHeartbeatTimer){clearInterval(localLiveHeartbeatTimer);localLiveHeartbeatTimer=null;}
+ if(localLiveHeartbeatUrl){fetch(localLiveHeartbeatUrl,{method:'DELETE',keepalive:true}).catch(()=>{});localLiveHeartbeatUrl=null;}
+}
+function startLocalLiveHeartbeat(){
+ if(!localLiveActiveChannelId||localLiveHeartbeatTimer)return;
+ localLiveHeartbeatUrl='http://'+location.hostname+':8098/live/'+encodeURIComponent(localLiveActiveChannelId)+'/viewer/'+encodeURIComponent(localLiveSessionId);
+ const ping=()=>fetch(localLiveHeartbeatUrl,{method:'POST',keepalive:true}).catch(()=>{});
+ ping();localLiveHeartbeatTimer=setInterval(ping,5000);
+}
+if(localLivePlayer){
+ localLivePlayer.addEventListener('playing',startLocalLiveHeartbeat);
+ localLivePlayer.addEventListener('pause',stopLocalLiveHeartbeat);
+}
 function stopLocalLivePlayback(){
+ stopLocalLiveHeartbeat();localLiveActiveChannelId=null;
  if(localLiveHls){try{localLiveHls.destroy();}catch{}localLiveHls=null;}
  if(localLivePlayer){localLivePlayer.pause();localLivePlayer.removeAttribute('src');localLivePlayer.load();}
 }
 async function loadLocalLiveChannels(){
  try{
-  const response=await fetch('/api/live-channels',{cache:'no-store'});
-  if(!response.ok)throw new Error('تعذر تحميل القنوات');
-  localLiveChannels=await response.json();
+  const [channelsResponse,sectionsResponse]=await Promise.all([
+   fetch('/api/live-channels',{cache:'no-store'}),
+   fetch('/api/live-sections',{cache:'no-store'})
+  ]);
+  if(!channelsResponse.ok||!sectionsResponse.ok)throw new Error('تعذر تحميل القنوات والأقسام');
+  localLiveChannels=await channelsResponse.json();
+  localLiveSections=await sectionsResponse.json();
   const nav=document.querySelector('#localLiveNav');if(nav)nav.hidden=!localLiveChannels.length;
   const grid=document.querySelector('#localLiveChannels');if(!grid)return;
   grid.replaceChildren();
-  for(const channel of localLiveChannels){
-   const button=document.createElement('button');button.type='button';button.className='nav-button';button.textContent=channel.name;
+  const appendChannel=(channel)=>{
+   const button=document.createElement('button');button.type='button';button.className='nav-button live-channel-card';
+   if(channel.coverUrl){
+    const cover=document.createElement('img');cover.src=channel.coverUrl;cover.alt='';cover.loading='lazy';
+    cover.style.cssText='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;margin-bottom:7px';
+    button.append(cover);
+   }
+   const title=document.createElement('span');title.textContent=channel.name;button.append(title);
    button.addEventListener('click',()=>playLocalLiveChannel(channel));grid.append(button);
+  };
+  const sectionIds=new Set(localLiveSections.map(x=>x.id));
+  const unassigned=localLiveChannels.filter(x=>!x.sectionId||!sectionIds.has(x.sectionId));
+  for(const channel of unassigned)appendChannel(channel);
+  for(const section of localLiveSections){
+   const rows=localLiveChannels.filter(x=>x.sectionId===section.id);
+   if(!rows.length)continue;
+   const heading=document.createElement('section');heading.className='live-channel-section';
+   const title=document.createElement('h3');title.textContent=section.name;
+   title.style.cssText='margin:18px 0 9px;color:var(--gold);font-size:18px;font-weight:800';
+   heading.append(title);
+   if(section.coverUrl){
+    const cover=document.createElement('img');cover.src=section.coverUrl;cover.alt='';cover.loading='lazy';
+    cover.style.cssText='display:block;width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin:0 0 9px';
+    heading.append(cover);
+   }
+   const sectionGrid=document.createElement('div');sectionGrid.className='live-section-channel-grid';
+   for(const channel of rows){
+    const button=document.createElement('button');button.type='button';button.className='nav-button live-channel-card';
+    if(channel.coverUrl){
+     const cover=document.createElement('img');cover.src=channel.coverUrl;cover.alt='';cover.loading='lazy';
+     cover.style.cssText='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;margin-bottom:7px';
+     button.append(cover);
+    }
+    const channelTitle=document.createElement('span');channelTitle.textContent=channel.name;button.append(channelTitle);
+    button.addEventListener('click',()=>playLocalLiveChannel(channel));sectionGrid.append(button);
+   }
+   heading.append(sectionGrid);grid.append(heading);
   }
  }catch{
-  localLiveChannels=[];const nav=document.querySelector('#localLiveNav');if(nav)nav.hidden=true;
+  localLiveChannels=[];localLiveSections=[];
+  const nav=document.querySelector('#localLiveNav');if(nav)nav.hidden=true;
  }
 }
 function openLocalLiveView(){
@@ -707,6 +762,7 @@ function openLocalLiveView(){
 }
 async function playLocalLiveChannel(channel){
  stopLocalLivePlayback();
+ localLiveActiveChannelId=channel.id;
  const section=document.querySelector('#localLivePlayerSection'),status=document.querySelector('#localLiveStatus');
  document.querySelector('#localLiveTitle').textContent=channel.name;
  section.hidden=false;status.textContent='جارٍ الاتصال بالبث المحلي...';

@@ -65,10 +65,24 @@
   <Setter Property="FontSize" Value="12"/>
  </Style>
 </Window.Resources>
-<Grid Margin="20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<Grid Margin="20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <Border Background="#142D4A" CornerRadius="12" Padding="14"><Grid FlowDirection="LeftToRight"><Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Image x:Name="HeaderBrandLogo" Grid.Column="0" Width="104" Height="104" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality" RenderOptions.EdgeMode="Aliased" Margin="0,0,8,0" VerticalAlignment="Center" HorizontalAlignment="Left"/><StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0"><TextBlock Text="ALOSTORA REST HOUSE" Foreground="White" FontSize="25" FontWeight="Bold" TextAlignment="Center"/><TextBlock Text="استراحة الأسطورة نت | إدارة خدمات الاستراحة" Foreground="#D7E5F3" FontSize="15" Margin="0,6,0,0" TextAlignment="Center"/></StackPanel><StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" FlowDirection="RightToLeft"><Button Content="التحديثات" Click="Updates_Click" Padding="14,9" Margin="0,0,10,0" Background="#D6AD58" Foreground="#142D4A" FontWeight="Bold" BorderThickness="0" VerticalAlignment="Center"/><Button Content="السماح بالوصول من الشبكة" Click="EnableFirewall_Click" Padding="14,9" Margin="0,0,10,0" Background="#DCEBFA" Foreground="#142D4A" FontWeight="Bold" BorderThickness="0" VerticalAlignment="Center"/></StackPanel></Grid></Border>
+<Border Grid.Row="1" Background="#EAF2FA" BorderBrush="#C9D8E8" CornerRadius="10" Padding="9" Margin="0,8,0,0">
+ <StackPanel>
+  <DockPanel Margin="0,0,0,7"><TextBlock Text="مراقبة الجهاز وحالة السيرفر" FontSize="15" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemMonitorHostText" DockPanel.Dock="Left" Text="جارٍ قراءة بيانات الجهاز..." Foreground="#64748B" FontSize="11" VerticalAlignment="Center"/></DockPanel>
+  <UniformGrid Columns="6" Rows="1">
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="المعالج CPU" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemCpuText" Text="—" FontSize="19" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemCpuDetailText" Text="استخدام الجهاز" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="الذاكرة RAM" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemMemoryText" Text="—" FontSize="19" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemMemoryDetailText" Text="المستخدم والمتاح" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="قرص النظام" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemDiskText" Text="—" FontSize="19" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemDiskDetailText" Text="المساحة المتاحة" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="الشبكة Mbps" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemNetworkText" Text="—" FontSize="17" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemNetworkDetailText" Text="استقبال / إرسال" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="التطبيق نفسه" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemAppCpuText" Text="—" FontSize="19" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemAppMemoryText" Text="ذاكرة التطبيق" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+   <Border Background="#FFFFFF" CornerRadius="7" Padding="8" Margin="2"><StackPanel><TextBlock Text="مدة تشغيل الجهاز" Foreground="#526174" FontSize="11"/><TextBlock x:Name="SystemUptimeText" Text="—" FontSize="19" FontWeight="Bold" Foreground="#142D4A"/><TextBlock x:Name="SystemTemperatureText" Text="حرارة المعالج: غير متاحة" FontSize="10" Foreground="#64748B"/></StackPanel></Border>
+  </UniformGrid>
+  <DockPanel Margin="2,6,2,0"><TextBlock x:Name="SystemMonitorStatusText" Text="يتم تحديث بيانات الجهاز تلقائياً." FontSize="10" Foreground="#64748B"/><TextBlock x:Name="SystemLiveSummaryText" DockPanel.Dock="Left" Text="البث: — | المشاهدون: —" FontSize="10" FontWeight="SemiBold" Foreground="#245B87"/></DockPanel>
+ </StackPanel>
+</Border>
 
-<TabControl x:Name="MainNavigationTabs" Grid.Row="1" Margin="0,14" Background="#F3F6FA" TabStripPlacement="Left" BorderThickness="0">
+<TabControl x:Name="MainNavigationTabs" Grid.Row="2" Margin="0,14" Background="#F3F6FA" TabStripPlacement="Left" BorderThickness="0">
 <TabControl.ItemContainerStyle>
 <Style TargetType="{x:Type TabItem}">
 <Setter Property="Width" Value="184"/>
@@ -454,12 +468,21 @@
 <TextBlock Text="بيانات القناة" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
 <TextBlock Text="اسم القناة"/>
 <TextBox x:Name="LiveChannelNameBox" Padding="8" Margin="0,4,0,8" MaxLength="100"/>
+<TextBlock Text="القسم (اختياري — اتركه فارغاً لتظهر القناة في الرئيسية)"/>
+<ComboBox x:Name="LiveChannelSectionBox" Padding="7" Margin="0,4,0,8" DisplayMemberPath="Name" SelectedValuePath="Id" ToolTip="بدون قسم = تظهر القناة مباشرة في الصفحة الرئيسية"/>
 <TextBlock Text="رابط المصدر الأصلي (يبقى داخل جهاز الإدارة)"/>
 <TextBox x:Name="LiveChannelUrlBox" Padding="8" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="HTTP/HTTPS/HLS/RTSP/RTMP/UDP/TCP/SRT"/>
+<TextBlock Text="غلاف القناة (اختياري)"/>
+<WrapPanel Margin="0,4,0,8">
+<Button Content="اختيار صورة الغلاف ورفعها" Click="UploadLiveChannelCover_Click" Padding="12,7" Margin="0,0,8,0"/>
+<TextBlock x:Name="LiveChannelCoverPathText" Text="لا يوجد غلاف محدد" VerticalAlignment="Center" Foreground="#64748B"/>
+</WrapPanel>
+<TextBlock Text="اختر القناة واحفظها أولاً، ثم ارفع الغلاف. الصيغ JPG وPNG وWebP بحد أقصى 5 ميجابايت." FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8"/>
 <CheckBox x:Name="LiveChannelEnabledBox" Content="القناة مفعّلة وتظهر للعملاء" IsChecked="True" Margin="0,0,0,10"/>
 <WrapPanel>
+<Button Content="＋ إضافة قناة جديدة" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
 <Button Content="اختبار رابط المصدر" Click="TestLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#245B87" Foreground="White"/>
-<Button Content="حفظ القناة" Click="SaveLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
+<Button Content="حفظ القناة / التعديل" Click="SaveLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#176B3A" Foreground="White"/>
 <Button Content="مسح الحقول" Click="ClearLiveChannel_Click" Padding="12,8" Margin="0,0,7,7"/>
 <Button Content="حذف القناة المحددة" Click="DeleteLiveChannel_Click" Padding="12,8" Margin="0,0,7,7" Background="#9F2630" Foreground="White"/>
 <Button Content="تحديث القائمة" Click="LoadLiveChannels_Click" Padding="12,8" Margin="0,0,7,7"/>
@@ -472,6 +495,44 @@
 <DataGridTextColumn Header="اسم القناة" Binding="{Binding Name}" Width="*"/>
 <DataGridCheckBoxColumn Header="مفعّلة" Binding="{Binding IsEnabled}" Width="75"/>
 <DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
+</DataGrid.Columns>
+</DataGrid>
+<Border Background="#F1F5F9" CornerRadius="9" Padding="12" Margin="0,12,0,8">
+<StackPanel>
+<TextBlock Text="إدارة أقسام القنوات (اختيارية)" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,6"/>
+<TextBox x:Name="LiveSectionNameBox" Padding="8" Margin="0,4,0,8" MaxLength="80" ToolTip="اسم القسم مثل رياضة أو أخبار أو أطفال"/>
+<WrapPanel>
+<Button Content="إضافة / حفظ القسم" Click="SaveLiveSection_Click" Padding="11,7" Margin="0,0,7,7" Background="#245B87" Foreground="White"/>
+<Button Content="قسم جديد" Click="ClearLiveSection_Click" Padding="11,7" Margin="0,0,7,7"/>
+<Button Content="رفع غلاف القسم المحدد" Click="UploadLiveSectionCover_Click" Padding="11,7" Margin="0,0,7,7"/>
+<Button Content="حذف القسم المحدد" Click="DeleteLiveSection_Click" Padding="11,7" Margin="0,0,7,7" Background="#9F2630" Foreground="White"/>
+</WrapPanel>
+<DataGrid x:Name="LiveSectionsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="LiveSectionsGrid_SelectionChanged" MinHeight="90" MaxHeight="180">
+<DataGrid.Columns>
+<DataGridTextColumn Header="اسم القسم" Binding="{Binding Name}" Width="*"/>
+<DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
+</DataGrid.Columns>
+</DataGrid>
+<TextBlock x:Name="LiveSectionStatusText" Text="يمكنك إضافة أقسام أو ترك القنوات بلا أقسام." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+</StackPanel>
+</Border>
+<Border Background="#EAF2FA" CornerRadius="9" Padding="12" Margin="0,14,0,8">
+<StackPanel>
+<TextBlock Text="مراقبة المشاهدة والتوزيع المحلي" FontSize="16" FontWeight="Bold" Foreground="#142D4A"/>
+<TextBlock x:Name="LiveMonitoringSummaryText" Text="جارٍ جمع إحصائيات المشاهدة..." Foreground="#245B87" TextWrapping="Wrap" Margin="0,6,0,0"/>
+<TextBlock Text="قياس سحب المصدر عبر الشبكة غير متاح حالياً؛ لن نعرض حجم الوسائط المعاد تغليفها على أنه استهلاك إنترنت. يجري قياس التوزيع المحلي للمشاهدين بشكل مستقل، ولا يدخل ضمن سحب المصدر." Foreground="#80551A" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"/>
+</StackPanel>
+</Border>
+<DataGrid x:Name="LiveMonitoringGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="110" MaxHeight="260">
+<DataGrid.Columns>
+<DataGridTextColumn Header="القناة" Binding="{Binding Name}" Width="*"/>
+<DataGridTextColumn Header="عملية FFmpeg" Binding="{Binding RelayProcessLabel}" Width="115"/>
+<DataGridTextColumn Header="سحب المصدر Mbps" Binding="{Binding SourceSpeedLabel}" Width="130"/>
+<DataGridTextColumn Header="حجم سحب المصدر" Binding="{Binding SourceBytesLabel}" Width="110"/>
+
+<DataGridTextColumn Header="المشاهدون الآن" Binding="{Binding ViewersLabel}" Width="110"/>
+<DataGridTextColumn Header="سرعة التوزيع" Binding="{Binding DeliveredSpeedLabel}" Width="115"/>
+<DataGridTextColumn Header="حجم التوزيع" Binding="{Binding DeliveredBytesLabel}" Width="120"/>
 </DataGrid.Columns>
 </DataGrid>
 <Border Background="#FFF7E8" CornerRadius="9" Padding="12" Margin="0,12,0,0">
@@ -548,7 +609,7 @@
 </TabControl></TabItem>
 
 </TabControl>
-<StackPanel Grid.Row="2" Margin="0,4,0,0">
+<StackPanel Grid.Row="3" Margin="0,4,0,0">
  <Border Background="#FFFFFF" BorderBrush="#142D4A" BorderThickness="1.5" CornerRadius="9" Padding="10,7" Margin="0,0,0,7">
   <StackPanel Orientation="Horizontal" FlowDirection="RightToLeft" HorizontalAlignment="Center"><TextBlock x:Name="AddressBox" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Foreground="#142D4A" TextAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0"/><Button Content="نسخ" Click="CopyAddress_Click" Padding="16,7" Background="#142D4A" Foreground="White" BorderBrush="#142D4A"/></StackPanel>
  </Border>

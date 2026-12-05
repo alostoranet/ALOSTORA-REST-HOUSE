@@ -6,6 +6,7 @@ $appPath = Join-Path $root "src/Alostora.RestHouse/App.xaml.cs"
 $htmlPath = Join-Path $root "src/Alostora.RestHouse/wwwroot/index.html"
 $metadataPath = Join-Path $root "src/Alostora.RestHouse/VideoMetadataService.cs"
 $seriesPath = Join-Path $root "src/Alostora.RestHouse/SeriesCatalogService.cs"
+$liveCoverPath = Join-Path $root "src/Alostora.RestHouse/LiveCoverStorageService.cs"
 
 $xaml = Get-Content $xamlPath -Raw
 $code = Get-Content $codePath -Raw
@@ -13,6 +14,42 @@ $app = Get-Content $appPath -Raw
 $html = Get-Content $htmlPath -Raw
 $metadata = Get-Content $metadataPath -Raw
 $series = Get-Content $seriesPath -Raw
+$liveCover = Get-Content $liveCoverPath -Raw
+
+
+# Live channel artwork is uploaded safely, stored locally, and delivered to customers without exposing source URLs.
+if (-not $liveCover.Contains('MaximumImageBytes = 5L * 1024 * 1024') -or
+    -not $liveCover.Contains('HasValidSignature') -or
+    -not $app.Contains('new LiveCoverStorageService(root)') -or
+    -not $app.Contains('covers.Save("channel",id,stream,file.FileName)') -or
+    -not $app.Contains('coverUrl=covers.TryGet("channel"') -or
+    -not $xaml.Contains('Click="UploadLiveChannelCover_Click"') -or
+    -not $code.Contains('PostAsync("/api/admin/live-channels/" + Uri.EscapeDataString(selected.Id) + "/cover"') -or
+    -not $html.Contains('if(channel.coverUrl)')) {
+    throw "Live channel cover upload, validation, or customer display is incomplete."
+}
+Write-Host "PASS: live channel artwork is validated, stored locally, and displayed in the customer channel list."
+
+
+# Optional live sections preserve uncategorized channels on the customer home page and support independent covers.
+$liveSectionsPath = Join-Path $root "src/Alostora.RestHouse/LiveSectionService.cs"
+$liveSections = Get-Content $liveSectionsPath -Raw
+$liveSettings = Get-Content (Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs") -Raw
+if (-not $liveSections.Contains('live-sections.json') -or
+    -not $liveSettings.Contains('string? SectionId = null') -or
+    -not $app.Contains('new LiveSectionService(root)') -or
+    -not $app.Contains('live.Save(request.Id,request.Name,request.Url,request.IsEnabled,request.SectionId)') -or
+    -not $app.Contains('covers.Save("section",id,stream,file.FileName)') -or
+    -not $xaml.Contains('x:Name="LiveChannelSectionBox"') -or
+    -not $xaml.Contains('Click="SaveLiveSection_Click"') -or
+    -not $xaml.Contains('Click="UploadLiveSectionCover_Click"') -or
+    -not $app.Contains('sections.List(enabledOnly:true)') -or
+    -not $html.Contains('localLiveSections=await sectionsResponse.json()') -or
+    -not $html.Contains('const unassigned=localLiveChannels.filter(x=>!x.sectionId||!sectionIds.has(x.sectionId))') -or
+    -not $html.Contains('section.coverUrl')) {
+    throw "Optional live sections, uncategorized home channels, or section artwork is incomplete."
+}
+Write-Host "PASS: live sections are optional; uncategorized channels remain on home; section and channel artwork are rendered."
 
 # Every event wired in XAML must have a real code-behind handler.
 $events = [regex]::Matches($xaml, '\b(?:Click|SelectionChanged|Loaded|Checked|Unchecked|TextChanged|Drop|DragOver)="([A-Za-z_]\w*)"') |
@@ -47,6 +84,12 @@ $requiredRoutes = @(
     '/api/admin/profile/logo',
     '/api/profile',
     '/api/customer-settings',
+    '/api/live-channels/{id}/cover',
+    '/api/live-sections',
+    '/api/live-sections/{id}/cover',
+    '/api/admin/live-sections',
+    '/api/admin/live-sections/{id}/cover',
+    '/api/admin/live-channels/{id}/cover',
     '/api/admin/customer-settings',
     '/api/admin/series',
     '/api/admin/series/{seriesId}/direct-videos',
@@ -679,19 +722,29 @@ if ($xaml -notmatch 'CustomerLiveBroadcastUrlBox' -or
 # Local live relay is an independent LAN listener; source URLs stay server-side and the customer receives only a local HLS URL.
 $relayPath = Join-Path $root "src/Alostora.RestHouse/LiveRelayService.cs"
 $liveSettingsPath = Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs"
+$monitorPath = Join-Path $root "src/Alostora.RestHouse/LiveViewerTracker.cs"
 $relay = Get-Content $relayPath -Raw
 $liveSettings = Get-Content $liveSettingsPath -Raw
+$monitor = Get-Content $monitorPath -Raw
 if ($app -notmatch 'ListenAnyIP\(8098\)' -or
     $app -notmatch 'MapGet\("/live/\{id\}/index\.m3u8"' -or
     $app -notmatch 'MapGet\("/live/\{id\}/\{fileName\}"' -or
     $app -notmatch 'MapGet\("/api/live-channels"' -or
     $app -notmatch 'MapPost\("/api/admin/live-channels/test"' -or
     $app -notmatch 'MapPost\("/api/admin/live-channels"' -or
+    $app -notmatch 'MapGet\("/api/admin/live-monitoring"' -or
+    $app -notmatch 'MapPost\("/live/\{id\}/viewer/\{viewerId\}"' -or
+    $app -notmatch 'MapDelete\("/live/\{id\}/viewer/\{viewerId\}"' -or
+    $monitor -notmatch 'Heartbeat\(' -or
+    $monitor -notmatch 'AddDeliveredBytes\(' -or
+    $xaml -notmatch 'LiveMonitoringGrid' -or
+    $code -notmatch 'RefreshLiveMonitoringAsync' -or
+    $html -notmatch 'startLocalLiveHeartbeat' -or
     $relay -notmatch 'GetPlaylistAsync' -or
     $relay -notmatch 'ResolveFfmpeg' -or
     $relay -notmatch 'ProbeCodecsAsync' -or
     $liveSettings -notmatch 'TryValidateUrl' -or
-    $app -match 'streamUrl=.*Url' -or
+    $app -match 'streamUrl\s*=\s*[^,}]*\.Url\b' -or
     $xaml -notmatch 'Header="📡 البث المباشر"' -or
     $xaml -notmatch 'LiveChannelsGrid' -or
     $xaml -notmatch 'Click="TestLiveChannel_Click"' -or
