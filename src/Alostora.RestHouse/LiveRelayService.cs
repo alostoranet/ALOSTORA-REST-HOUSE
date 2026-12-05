@@ -81,11 +81,12 @@ public sealed class LiveRelayService : IDisposable
                     FileName = ffmpeg,
                     UseShellExecute = false,
                     RedirectStandardError = true,
+                    RedirectStandardOutput = true,
                     CreateNoWindow = true,
                     WorkingDirectory = relay.Directory
                 };
 
-                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-debug_ts", "-y" };
+                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y" };
                 if (channel.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     channel.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     args.AddRange(new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5" });
@@ -100,17 +101,17 @@ public sealed class LiveRelayService : IDisposable
                 args.AddRange(new[] { "-f", "hls", "-hls_time", "4", "-hls_list_size", "8",
                     "-hls_flags", "delete_segments+append_list+independent_segments",
                     "-hls_segment_filename", "segment_%06d.ts", Path.Combine(relay.Directory, "index.m3u8") });
+                // A second, local NUT remux counts the incoming media packets without
+                // opening the source URL again. Its stdout is drained and discarded. This
+                // remains an input-media measurement even when the HLS output is transcoded.
+                args.AddRange(new[] { "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
+                    "-flush_packets", "1", "-f", "nut", "pipe:1" });
                 foreach (var arg in args) start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
                 process.ErrorDataReceived += (_, e) =>
                 {
                     if (string.IsNullOrWhiteSpace(e.Data)) return;
-                    if (TryReadInputPacketSize(e.Data, out var packetBytes))
-                    {
-                        Interlocked.Add(ref relay.SourceBytes, packetBytes);
-                        return;
-                    }
                     if (e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("invalid", StringComparison.OrdinalIgnoreCase))
@@ -136,6 +137,18 @@ public sealed class LiveRelayService : IDisposable
                         relay.LastSourceRateUtc = DateTime.UtcNow;
                         relay.SourceMbps = 0;
                     }
+                    _ = Task.Run(async () =>
+                    {
+                        var buffer = new byte[64 * 1024];
+                        try
+                        {
+                            var output = process.StandardOutput.BaseStream;
+                            int read;
+                            while ((read = await output.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+                                Interlocked.Add(ref relay.SourceBytes, read);
+                        }
+                        catch { /* The relay may be stopping while the pipe is drained. */ }
+                    });
                 }
                 catch (Exception ex)
                 {
@@ -238,20 +251,6 @@ public sealed class LiveRelayService : IDisposable
             sourceRateAvailable = running && sourceBytes > 0,
             error = relay.Error
         };
-    }
-
-    private static bool TryReadInputPacketSize(string line, out long bytes)
-    {
-        bytes = 0;
-        // Count demuxed input packets only, never encoder/HLS output packets.
-        if (!line.Contains("demuxer ->", StringComparison.OrdinalIgnoreCase)) return false;
-        var marker = line.IndexOf("pkt_size:", StringComparison.OrdinalIgnoreCase);
-        if (marker < 0) return false;
-        var start = marker + "pkt_size:".Length;
-        while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
-        var end = start;
-        while (end < line.Length && char.IsDigit(line[end])) end++;
-        return end > start && long.TryParse(line.AsSpan(start, end - start), out bytes) && bytes > 0;
     }
 
     public string? GetLastError(string id) =>
