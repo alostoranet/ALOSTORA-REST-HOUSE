@@ -62,7 +62,7 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
     {
         public string ViewersLabel => Stats.Viewers.ToString("N0");
         public string SourceSpeedLabel => Relay?.IsRunning == true
-            ? (Relay.SourceRateAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "بانتظار بيانات المصدر")
+            ? (Relay.SourceRateAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "بانتظار بيانات الوسائط")
             : "متوقف";
         public string SourceBytesLabel => FormatStorageBytes(Relay?.SourceBytes ?? 0);
         public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
@@ -3255,9 +3255,9 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
             var sourceMbps = rows.Sum(x => x.Relay?.SourceMbps ?? 0);
             var sourceBytes = rows.Sum(x => x.Relay?.SourceBytes ?? 0);
             LiveMonitoringSummaryText.Text =
-                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | سحب المصادر الفعلي: {sourceMbps:0.00} Mbps | بيانات المصادر المستقبلة: {FormatStorageBytes(sourceBytes)} | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | معدل وسائط المصدر (تقديري): {sourceMbps:0.00} Mbps | حجم وسائط المصدر (تقديري): {FormatStorageBytes(sourceBytes)} | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
             if (SystemLiveSummaryText is not null)
-                SystemLiveSummaryText.Text = $"سحب المصادر: {sourceMbps:0.00} Mbps | البث: {activeRelays} | المشاهدون: {viewers:N0}";
+                SystemLiveSummaryText.Text = $"وسائط المصدر (تقديري): {sourceMbps:0.00} Mbps | البث: {activeRelays} | المشاهدون: {viewers:N0}";
         }
         catch (Exception ex)
         {
