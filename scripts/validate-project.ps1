@@ -18,14 +18,14 @@ $liveCover = Get-Content $liveCoverPath -Raw
 
 
 # Live channel artwork is uploaded safely, stored locally, and delivered to customers without exposing source URLs.
-if ($liveCover -notmatch 'MaximumImageBytes\s*=\s*5L\s*\*\s*1024\s*\*\s*1024' -or
-    $liveCover -notmatch 'HasValidSignature' -or
-    $app -notmatch 'new LiveCoverStorageService(root)' -or
-    $app -notmatch 'covers.Save("channel",id,stream,file.FileName)' -or
-    $app -notmatch 'coverUrl=covers.TryGet("channel"' -or
-    $xaml -notmatch 'Click="UploadLiveChannelCover_Click"' -or
-    $code -notmatch 'PostAsync("/api/admin/live-channels/" + Uri.EscapeDataString(selected.Id) + "/cover"' -or
-    $html -notmatch 'if(channel.coverUrl)') {
+if (-not $liveCover.Contains('MaximumImageBytes = 5L * 1024 * 1024') -or
+    -not $liveCover.Contains('HasValidSignature') -or
+    -not $app.Contains('new LiveCoverStorageService(root)') -or
+    -not $app.Contains('covers.Save("channel",id,stream,file.FileName)') -or
+    -not $app.Contains('coverUrl=covers.TryGet("channel"') -or
+    -not $xaml.Contains('Click="UploadLiveChannelCover_Click"') -or
+    -not $code.Contains('PostAsync("/api/admin/live-channels/" + Uri.EscapeDataString(selected.Id) + "/cover"') -or
+    -not $html.Contains('if(channel.coverUrl)')) {
     throw "Live channel cover upload, validation, or customer display is incomplete."
 }
 Write-Host "PASS: live channel artwork is validated, stored locally, and displayed in the customer channel list."
