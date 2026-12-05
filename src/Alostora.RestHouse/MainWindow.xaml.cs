@@ -52,11 +52,13 @@ public partial class MainWindow : Window
     }
     private sealed record LiveSourceTestAdmin(bool Success, string Message);
     private sealed record LiveMonitorStats(int Viewers, long DeliveredBytes, double DeliveredMbps);
-    private sealed record LiveChannelMonitoringAdmin(string Id, string Name, bool IsEnabled, LiveMonitorStats Stats)
+    private sealed record LiveRelayRuntimeStats(bool IsRunning, int? ProcessId, long BufferedHlsBytes, string? Error);
+    private sealed record LiveChannelMonitoringAdmin(string Id, string Name, bool IsEnabled, LiveMonitorStats Stats, LiveRelayRuntimeStats? Relay)
     {
         public string ViewersLabel => Stats.Viewers.ToString("N0");
         public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
         public string DeliveredBytesLabel => FormatStorageBytes(Stats.DeliveredBytes);
+        public string RelayProcessLabel => Relay?.IsRunning == true ? $"FFmpeg #{Relay.ProcessId}" : "متوقف";
     }
 
     private sealed record MultiMediaAdminItem(string Id, string Kind, string Title, string FileName, string RelativePath, long SizeBytes, string ModifiedUtc, string Url)
@@ -3208,8 +3210,9 @@ public partial class MainWindow : Window
             var viewers = rows.Sum(x => x.Stats.Viewers);
             var bytes = rows.Sum(x => x.Stats.DeliveredBytes);
             var mbps = rows.Sum(x => x.Stats.DeliveredMbps);
+            var activeRelays = rows.Count(x => x.Relay?.IsRunning == true);
             LiveMonitoringSummaryText.Text =
-                $"المشاهدون النشطون الآن: {viewers:N0} جلسة | سرعة التوزيع المحلي: {mbps:0.00} Mbps | إجمالي البيانات المرسلة للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+                $"المشاهدون النشطون الآن: {viewers:N0} جلسة | عمليات FFmpeg النشطة: {activeRelays} (المفترض عملية واحدة لكل قناة نشطة) | سرعة التوزيع المحلي: {mbps:0.00} Mbps | إجمالي البيانات المرسلة للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
         }
         catch (Exception ex)
         {
