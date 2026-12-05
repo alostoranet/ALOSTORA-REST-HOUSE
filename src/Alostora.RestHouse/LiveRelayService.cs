@@ -81,7 +81,7 @@ public sealed class LiveRelayService : IDisposable
                     FileName = ffmpeg,
                     UseShellExecute = false,
                     RedirectStandardError = true,
-                    RedirectStandardOutput = true,
+                    RedirectStandardOutput = false,
                     CreateNoWindow = true,
                     WorkingDirectory = relay.Directory
                 };
@@ -101,11 +101,8 @@ public sealed class LiveRelayService : IDisposable
                 args.AddRange(new[] { "-f", "hls", "-hls_time", "4", "-hls_list_size", "8",
                     "-hls_flags", "delete_segments+append_list+independent_segments",
                     "-hls_segment_filename", "segment_%06d.ts", Path.Combine(relay.Directory, "index.m3u8") });
-                // A second, local NUT remux counts the incoming media packets without
-                // opening the source URL again. Its stdout is drained and discarded. This
-                // remains an input-media measurement even when the HLS output is transcoded.
-                args.AddRange(new[] { "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
-                    "-flush_packets", "1", "-f", "nut", "pipe:1" });
+                // Source transport bytes are intentionally not inferred from remuxed media.
+                // A dedicated per-process network counter will populate SourceBytes later.
                 foreach (var arg in args) start.ArgumentList.Add(arg);
 
                 var process = new Process { StartInfo = start, EnableRaisingEvents = true };
@@ -137,18 +134,6 @@ public sealed class LiveRelayService : IDisposable
                         relay.LastSourceRateUtc = DateTime.UtcNow;
                         relay.SourceMbps = 0;
                     }
-                    _ = Task.Run(async () =>
-                    {
-                        var buffer = new byte[64 * 1024];
-                        try
-                        {
-                            var output = process.StandardOutput.BaseStream;
-                            int read;
-                            while ((read = await output.ReadAsync(buffer).ConfigureAwait(false)) > 0)
-                                Interlocked.Add(ref relay.SourceBytes, read);
-                        }
-                        catch { /* The relay may be stopping while the pipe is drained. */ }
-                    });
                 }
                 catch (Exception ex)
                 {
