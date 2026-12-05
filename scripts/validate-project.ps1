@@ -30,6 +30,27 @@ if ($liveCover -notmatch 'MaximumImageBytess*=s*5Ls**s*1024s**s*1024' -or
 }
 Write-Host "PASS: live channel artwork is validated, stored locally, and displayed in the customer channel list."
 
+
+# Optional live sections preserve uncategorized channels on the customer home page and support independent covers.
+$liveSectionsPath = Join-Path $root "src/Alostora.RestHouse/LiveSectionService.cs"
+$liveSections = Get-Content $liveSectionsPath -Raw
+$liveSettings = Get-Content (Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs") -Raw
+if ($liveSections -notmatch 'live-sections.json' -or
+    $liveSettings -notmatch 'string? SectionId = null' -or
+    $app -notmatch 'new LiveSectionService(root)' -or
+    $app -notmatch 'live.Save(request.Id,request.Name,request.Url,request.IsEnabled,request.SectionId)' -or
+    $app -notmatch 'covers.Save("section",id,stream,file.FileName)' -or
+    $xaml -notmatch 'x:Name="LiveChannelSectionBox"' -or
+    $xaml -notmatch 'Click="SaveLiveSection_Click"' -or
+    $xaml -notmatch 'Click="UploadLiveSectionCover_Click"' -or
+    $code -notmatch 'sections.List(enabledOnly:true)' -or
+    $html -notmatch 'localLiveSections=await sectionsResponse.json()' -or
+    $html -notmatch 'const unassigned=localLiveChannels.filter(x=>!x.sectionId||!sectionIds.has(x.sectionId))' -or
+    $html -notmatch 'section.coverUrl') {
+    throw "Optional live sections, uncategorized home channels, or section artwork is incomplete."
+}
+Write-Host "PASS: live sections are optional; uncategorized channels remain on home; section and channel artwork are rendered."
+
 # Every event wired in XAML must have a real code-behind handler.
 $events = [regex]::Matches($xaml, '\b(?:Click|SelectionChanged|Loaded|Checked|Unchecked|TextChanged|Drop|DragOver)="([A-Za-z_]\w*)"') |
     ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
@@ -64,6 +85,10 @@ $requiredRoutes = @(
     '/api/profile',
     '/api/customer-settings',
     '/api/live-channels/{id}/cover',
+    '/api/live-sections',
+    '/api/live-sections/{id}/cover',
+    '/api/admin/live-sections',
+    '/api/admin/live-sections/{id}/cover',
     '/api/admin/live-channels/{id}/cover',
     '/api/admin/customer-settings',
     '/api/admin/series',
