@@ -454,6 +454,8 @@
 <TextBlock Text="بيانات القناة" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,8"/>
 <TextBlock Text="اسم القناة"/>
 <TextBox x:Name="LiveChannelNameBox" Padding="8" Margin="0,4,0,8" MaxLength="100"/>
+<TextBlock Text="القسم (اختياري — اتركه فارغاً لتظهر القناة في الرئيسية)"/>
+<ComboBox x:Name="LiveChannelSectionBox" Padding="7" Margin="0,4,0,8" DisplayMemberPath="Name" SelectedValuePath="Id" ToolTip="بدون قسم = تظهر القناة مباشرة في الصفحة الرئيسية"/>
 <TextBlock Text="رابط المصدر الأصلي (يبقى داخل جهاز الإدارة)"/>
 <TextBox x:Name="LiveChannelUrlBox" Padding="8" Margin="0,4,0,8" FlowDirection="LeftToRight" ToolTip="HTTP/HTTPS/HLS/RTSP/RTMP/UDP/TCP/SRT"/>
 <TextBlock Text="غلاف القناة (اختياري)"/>
@@ -481,6 +483,25 @@
 <DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
 </DataGrid.Columns>
 </DataGrid>
+<Border Background="#F1F5F9" CornerRadius="9" Padding="12" Margin="0,12,0,8">
+<StackPanel>
+<TextBlock Text="إدارة أقسام القنوات (اختيارية)" FontWeight="Bold" Foreground="#142D4A" Margin="0,0,0,6"/>
+<TextBox x:Name="LiveSectionNameBox" Padding="8" Margin="0,4,0,8" MaxLength="80" ToolTip="اسم القسم مثل رياضة أو أخبار أو أطفال"/>
+<WrapPanel>
+<Button Content="إضافة / حفظ القسم" Click="SaveLiveSection_Click" Padding="11,7" Margin="0,0,7,7" Background="#245B87" Foreground="White"/>
+<Button Content="قسم جديد" Click="ClearLiveSection_Click" Padding="11,7" Margin="0,0,7,7"/>
+<Button Content="رفع غلاف القسم المحدد" Click="UploadLiveSectionCover_Click" Padding="11,7" Margin="0,0,7,7"/>
+<Button Content="حذف القسم المحدد" Click="DeleteLiveSection_Click" Padding="11,7" Margin="0,0,7,7" Background="#9F2630" Foreground="White"/>
+</WrapPanel>
+<DataGrid x:Name="LiveSectionsGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="LiveSectionsGrid_SelectionChanged" MinHeight="90" MaxHeight="180">
+<DataGrid.Columns>
+<DataGridTextColumn Header="اسم القسم" Binding="{Binding Name}" Width="*"/>
+<DataGridTextColumn Header="آخر تحديث" Binding="{Binding UpdatedAtLabel}" Width="150"/>
+</DataGrid.Columns>
+</DataGrid>
+<TextBlock x:Name="LiveSectionStatusText" Text="يمكنك إضافة أقسام أو ترك القنوات بلا أقسام." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+</StackPanel>
+</Border>
 <Border Background="#EAF2FA" CornerRadius="9" Padding="12" Margin="0,14,0,8">
 <StackPanel>
 <TextBlock Text="مراقبة المشاهدة والتوزيع المحلي" FontSize="16" FontWeight="Bold" Foreground="#142D4A"/>
