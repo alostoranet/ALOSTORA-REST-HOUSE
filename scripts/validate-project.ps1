@@ -744,7 +744,7 @@ if ($app -notmatch 'ListenAnyIP\(8098\)' -or
     $relay -notmatch 'ResolveFfmpeg' -or
     $relay -notmatch 'ProbeCodecsAsync' -or
     $liveSettings -notmatch 'TryValidateUrl' -or
-    $app -match 'streamUrl=.*Url' -or
+    $app -match 'streamUrl\s*=\s*[^,}]*\.Url\b' -or
     $xaml -notmatch 'Header="📡 البث المباشر"' -or
     $xaml -notmatch 'LiveChannelsGrid' -or
     $xaml -notmatch 'Click="TestLiveChannel_Click"' -or
