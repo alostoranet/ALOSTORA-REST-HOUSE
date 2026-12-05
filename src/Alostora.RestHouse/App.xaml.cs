@@ -130,10 +130,12 @@ public partial class App : Application
    builder.Services.AddSingleton(new CustomerAdService(root,posters));
    builder.Services.AddSingleton(new CustomerPageSettingsService(root));
    var liveSettings = new LiveStreamSettingsService(root);
+   var liveCovers = new LiveCoverStorageService(root);
    _liveRelay = new LiveRelayService(liveSettings, settings.FfmpegPath, Path.Combine(root,"LiveRelay"));
    _liveViewerTracker = new LiveViewerTracker();
    builder.Services.AddSingleton(_liveViewerTracker);
    builder.Services.AddSingleton(liveSettings);
+   builder.Services.AddSingleton(liveCovers);
    builder.Services.AddSingleton(_liveRelay);
    builder.Services.AddSingleton<MetadataLookupService>();
    builder.Services.AddSingleton(new PublicCatalogAccessService(Path.Combine(root,"resthouse.db")));
@@ -268,7 +270,28 @@ public partial class App : Application
    });
    _server.MapGet("/api/health",()=>Results.Ok(new{name="ALOSTORA REST HOUSE",status="running",version="0.3.0"}));
    _server.MapGet("/api/profile",(RestHouseProfileService profile)=>Results.Ok(profile.Load()));
-   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8"})));
+   _server.MapGet("/api/live-channels",(LiveStreamSettingsService live,LiveCoverStorageService covers)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8",coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null})));
+   _server.MapGet("/api/live-channels/{id}/cover",(string id,LiveCoverStorageService covers)=>
+    covers.TryGet("channel",id,out var path,out var contentType)?Results.File(path,contentType,enableRangeProcessing:true):Results.NotFound());
+   _server.MapPost("/api/admin/live-channels/{id}/cover",async (HttpContext c,string id,LiveStreamSettingsService live,LiveCoverStorageService covers)=>
+   {
+    if(!IsAdmin(c))return Results.NotFound();
+    if(live.Find(id) is null)return Results.NotFound();
+    if(c.Request.ContentLength is > 6*1024*1024)return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    if(!c.Request.HasFormContentType)return Results.BadRequest(new{error="اختر ملف صورة للغلاف."});
+    try
+    {
+     var form=await c.Request.ReadFormAsync(c.RequestAborted);
+     var file=form.Files.GetFile("image");
+     if(file is null||file.Length<=0||file.Length>LiveCoverStorageService.MaximumImageBytes)
+      return Results.BadRequest(new{error="اختر صورة لا يتجاوز حجمها 5 ميجابايت."});
+     await using var stream=file.OpenReadStream();
+     covers.Save("channel",id,stream,file.FileName);
+     return Results.Ok(new{saved=true,coverUrl=$"/api/live-channels/{id}/cover"});
+    }
+    catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
+    catch(IOException){return Results.Problem("تعذر حفظ غلاف القناة.",statusCode:500);}
+   });
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
    _server.MapGet("/api/admin/live-monitoring",(HttpContext c,LiveStreamSettingsService live,LiveViewerTracker monitor)=>
     IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id),relay=_liveRelay?.GetRuntimeSnapshot(channel.Id)})):Results.NotFound());
