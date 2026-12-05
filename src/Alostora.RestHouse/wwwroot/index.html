@@ -701,7 +701,13 @@ async function loadLocalLiveChannels(){
   const grid=document.querySelector('#localLiveChannels');if(!grid)return;
   grid.replaceChildren();
   for(const channel of localLiveChannels){
-   const button=document.createElement('button');button.type='button';button.className='nav-button';button.textContent=channel.name;
+   const button=document.createElement('button');button.type='button';button.className='nav-button live-channel-card';
+   if(channel.coverUrl){
+    const cover=document.createElement('img');cover.src=channel.coverUrl;cover.alt='';cover.loading='lazy';
+    cover.style.cssText='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;margin-bottom:7px';
+    button.append(cover);
+   }
+   const title=document.createElement('span');title.textContent=channel.name;button.append(title);
    button.addEventListener('click',()=>playLocalLiveChannel(channel));grid.append(button);
   }
  }catch{
