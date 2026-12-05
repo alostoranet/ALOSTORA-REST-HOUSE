@@ -292,7 +292,7 @@ public partial class App : Application
     catch(ArgumentException ex){return Results.BadRequest(new{error=ex.Message});}
     catch(IOException){return Results.Problem("تعذر حفظ غلاف القناة.",statusCode:500);}
    });
-   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
+   _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live,LiveCoverStorageService covers)=>IsAdmin(c)?Results.Ok(live.List().Select(x=>new{id=x.Id,name=x.Name,url=x.Url,isEnabled=x.IsEnabled,updatedAtUtc=x.UpdatedAtUtc,coverUrl=covers.TryGet("channel",x.Id,out _,out _)?$"/api/live-channels/{x.Id}/cover":null})):Results.NotFound());
    _server.MapGet("/api/admin/live-monitoring",(HttpContext c,LiveStreamSettingsService live,LiveViewerTracker monitor)=>
     IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id),relay=_liveRelay?.GetRuntimeSnapshot(channel.Id)})):Results.NotFound());
    _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
