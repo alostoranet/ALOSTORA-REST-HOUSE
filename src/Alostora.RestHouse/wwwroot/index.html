@@ -671,7 +671,7 @@ function createViewerId(){try{if(window.crypto&&typeof crypto.randomUUID==='func
 let viewerId='';try{viewerId=localStorage.getItem('alostora-viewer')||'';if(!viewerId){viewerId=createViewerId();localStorage.setItem('alostora-viewer',viewerId);}}catch{viewerId=createViewerId();}
 let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('alostora-favorites')||'[]'));}catch{}
 let activeVideo=null,loadedVideoId=null,items=[],seriesItems=[],categories=[],mediaItems=[],activeMediaKind="all",progressRows=[],watchHistoryRows=[],downloadRows=[],saveTimer=null,playbackGeneration=0,catalogStack=[],catalogPage={type:'home'};const player=document.querySelector('#player');
-let localLiveChannels=[],localLiveHls=null,localLiveHeartbeatTimer=null,localLiveActiveChannelId=null,localLiveHeartbeatUrl=null;
+let localLiveChannels=[],localLiveHls=null,localLiveHeartbeatTimer=null,localLiveActiveChannelId=null,localLiveHeartbeatUrl=null,localLiveSessionId=createViewerId();
 const localLivePlayer=document.querySelector('#localLivePlayer');
 function stopLocalLiveHeartbeat(){
  if(localLiveHeartbeatTimer){clearInterval(localLiveHeartbeatTimer);localLiveHeartbeatTimer=null;}
@@ -679,7 +679,7 @@ function stopLocalLiveHeartbeat(){
 }
 function startLocalLiveHeartbeat(){
  if(!localLiveActiveChannelId||localLiveHeartbeatTimer)return;
- localLiveHeartbeatUrl='http://'+location.hostname+':8098/live/'+encodeURIComponent(localLiveActiveChannelId)+'/viewer/'+encodeURIComponent(viewerId);
+ localLiveHeartbeatUrl='http://'+location.hostname+':8098/live/'+encodeURIComponent(localLiveActiveChannelId)+'/viewer/'+encodeURIComponent(localLiveSessionId);
  const ping=()=>fetch(localLiveHeartbeatUrl,{method:'POST',keepalive:true}).catch(()=>{});
  ping();localLiveHeartbeatTimer=setInterval(ping,5000);
 }
