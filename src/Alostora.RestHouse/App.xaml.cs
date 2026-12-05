@@ -271,7 +271,7 @@ public partial class App : Application
    _server.MapGet("/api/live-channels",(LiveStreamSettingsService live)=>Results.Ok(live.List(enabledOnly:true).Select(x=>new{id=x.Id,name=x.Name,streamUrl=$"/live/{x.Id}/index.m3u8"})));
    _server.MapGet("/api/admin/live-channels",(HttpContext c,LiveStreamSettingsService live)=>IsAdmin(c)?Results.Ok(live.List()):Results.NotFound());
    _server.MapGet("/api/admin/live-monitoring",(HttpContext c,LiveStreamSettingsService live,LiveViewerTracker monitor)=>
-    IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id)})):Results.NotFound());
+    IsAdmin(c)?Results.Ok(live.List().Select(channel=>new{id=channel.Id,name=channel.Name,isEnabled=channel.IsEnabled,stats=monitor.Snapshot(channel.Id),relay=_liveRelay?.GetRuntimeSnapshot(channel.Id)})):Results.NotFound());
    _server.MapPost("/api/admin/live-channels",(HttpContext c,LiveChannelRequest request,LiveStreamSettingsService live)=>
    {
     if(!IsAdmin(c))return Results.NotFound();
