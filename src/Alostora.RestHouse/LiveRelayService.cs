@@ -197,7 +197,7 @@ public sealed class LiveRelayService : IDisposable
     {
         if (!_relays.TryGetValue(id, out var relay))
             return new { isRunning = false, processId = (int?)null, bufferedHlsBytes = 0L,
-                sourceMbps = 0d, sourceRateAvailable = false, error = (string?)null };
+                sourceMbps = 0d, sourceRateAvailable = false, sourceMetricAvailable = false, error = (string?)null };
 
         var process = relay.Process;
         var running = process is not null && !HasExited(process);
@@ -237,7 +237,7 @@ public sealed class LiveRelayService : IDisposable
             bufferedHlsBytes = bufferedBytes,
             sourceBytes,
             sourceMbps = running ? relay.SourceMbps : 0d,
-            sourceRateAvailable = running && relay.SourceMetricAvailable && sourceBytes > 0,
+            sourceRateAvailable = running && relay.SourceMetricAvailable,\n            sourceMetricAvailable = running && relay.SourceMetricAvailable,
             error = relay.Error
         };
     }
