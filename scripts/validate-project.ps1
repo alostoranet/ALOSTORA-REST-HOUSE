@@ -18,7 +18,7 @@ $liveCover = Get-Content $liveCoverPath -Raw
 
 
 # Live channel artwork is uploaded safely, stored locally, and delivered to customers without exposing source URLs.
-if ($liveCover -notmatch 'MaximumImageBytess*=s*5Ls**s*1024s**s*1024' -or
+if ($liveCover -notmatch 'MaximumImageBytes\s*=\s*5L\s*\*\s*1024\s*\*\s*1024' -or
     $liveCover -notmatch 'HasValidSignature' -or
     $app -notmatch 'new LiveCoverStorageService(root)' -or
     $app -notmatch 'covers.Save("channel",id,stream,file.FileName)' -or
