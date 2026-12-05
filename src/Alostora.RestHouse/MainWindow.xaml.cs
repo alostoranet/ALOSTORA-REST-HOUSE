@@ -46,7 +46,11 @@ public partial class MainWindow : Window
     }
 
     private sealed record MultiMediaScanResult(bool Scanned, string Kind, int Count, MultiMediaAdminItem[] Items);
-    private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool IsEnabled, DateTime UpdatedAtUtc, string? CoverUrl = null)
+private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool IsEnabled, DateTime UpdatedAtUtc, string? CoverUrl = null, string? SectionId = null)
+    {
+        public string UpdatedAtLabel => UpdatedAtUtc == default ? "—" : UpdatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+    }
+    private sealed record LiveSectionAdmin(string Id, string Name, bool IsEnabled, int SortOrder, DateTime UpdatedAtUtc, string? CoverUrl = null)
     {
         public string UpdatedAtLabel => UpdatedAtUtc == default ? "—" : UpdatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     }
@@ -3187,6 +3191,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            await LoadLiveSectionsAsync();
             var channels = await _http.GetFromJsonAsync<LiveChannelAdmin[]>("/api/admin/live-channels") ?? Array.Empty<LiveChannelAdmin>();
             LiveChannelsGrid.ItemsSource = channels;
             LiveChannelStatusText.Text = $"القنوات المسجلة: {channels.Length}. رابط البث المحلي يستخدم المنفذ 8098.";
@@ -3228,6 +3233,7 @@ public partial class MainWindow : Window
         LiveChannelNameBox.Text = channel.Name;
         LiveChannelUrlBox.Text = channel.Url;
         LiveChannelEnabledBox.IsChecked = channel.IsEnabled;
+        LiveChannelSectionBox.SelectedValue = channel.SectionId;
         LiveChannelCoverPathText.Text = string.IsNullOrWhiteSpace(channel.CoverUrl) ? "لا يوجد غلاف محدد" : "يوجد غلاف محفوظ للقناة";
         LiveChannelStatusText.Text = "تم تحديد القناة «" + channel.Name + "». يمكنك تعديل بياناتها ثم حفظها.";
     }
@@ -3239,9 +3245,134 @@ public partial class MainWindow : Window
         LiveChannelNameBox.Clear();
         LiveChannelUrlBox.Clear();
         LiveChannelEnabledBox.IsChecked = true;
+        LiveChannelSectionBox.SelectedIndex = -1;
         LiveChannelCoverPathText.Text = "لا يوجد غلاف محدد";
         LiveChannelStatusText.Text = "وضع إضافة قناة جديدة: أدخل الاسم ومسار البث ثم اضغط حفظ القناة.";
         LiveChannelNameBox.Focus();
+    }
+
+    private async System.Threading.Tasks.Task LoadLiveSectionsAsync()
+    {
+        try
+        {
+            var sections = await _http.GetFromJsonAsync<LiveSectionAdmin[]>("/api/admin/live-sections") ?? Array.Empty<LiveSectionAdmin>();
+            LiveSectionsGrid.ItemsSource = sections;
+            LiveChannelSectionBox.ItemsSource = sections.Where(x => x.IsEnabled).ToArray();
+            LiveSectionStatusText.Text = $"الأقسام المسجلة: {sections.Length}. القناة التي بلا قسم تظهر مباشرة في الصفحة الرئيسية.";
+        }
+        catch (Exception ex)
+        {
+            LiveSectionStatusText.Text = "تعذر تحميل أقسام القنوات: " + ex.Message;
+        }
+    }
+
+    private async void SaveLiveSection_Click(object sender, RoutedEventArgs e)
+    {
+        var name = LiveSectionNameBox.Text.Trim();
+        if (name.Length is < 1 or > 80)
+        {
+            LiveSectionStatusText.Text = "اكتب اسم القسم (من حرف إلى 80 حرفاً).";
+            LiveSectionNameBox.Focus();
+            return;
+        }
+        try
+        {
+            var selected = LiveSectionsGrid.SelectedItem as LiveSectionAdmin;
+            var response = await _http.PostAsJsonAsync("/api/admin/live-sections",
+                new { id = selected?.Id, name, isEnabled = true });
+            if (!response.IsSuccessStatusCode)
+            {
+                LiveSectionStatusText.Text = "تعذر حفظ القسم: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadLiveSectionsAsync();
+            var rows = await _http.GetFromJsonAsync<LiveSectionAdmin[]>("/api/admin/live-sections") ?? Array.Empty<LiveSectionAdmin>();
+            LiveSectionsGrid.SelectedItem = rows.FirstOrDefault(x => x.Name == name);
+            LiveChannelSectionBox.SelectedValue = (LiveSectionsGrid.SelectedItem as LiveSectionAdmin)?.Id;
+            LiveSectionStatusText.Text = "تم حفظ القسم «" + name + "».";
+        }
+        catch (Exception ex) { LiveSectionStatusText.Text = "تعذر حفظ القسم: " + ex.Message; }
+    }
+
+    private void ClearLiveSection_Click(object sender, RoutedEventArgs e)
+    {
+        LiveSectionsGrid.SelectedItem = null;
+        LiveSectionNameBox.Clear();
+        LiveSectionStatusText.Text = "أدخل اسم القسم الجديد ثم اضغط إضافة / حفظ القسم.";
+    }
+
+    private void LiveSectionsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LiveSectionsGrid.SelectedItem is not LiveSectionAdmin section) return;
+        LiveSectionNameBox.Text = section.Name;
+        LiveSectionStatusText.Text = "تم تحديد القسم «" + section.Name + "».";
+    }
+
+    private async void DeleteLiveSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (LiveSectionsGrid.SelectedItem is not LiveSectionAdmin selected)
+        {
+            LiveSectionStatusText.Text = "حدد قسماً من القائمة أولاً.";
+            return;
+        }
+        if (MessageBox.Show($"حذف القسم «{selected.Name}»؟ القنوات نفسها لن تُحذف وستظهر في الرئيسية.", "تأكيد حذف القسم", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await _http.DeleteAsync("/api/admin/live-sections/" + Uri.EscapeDataString(selected.Id));
+            if (!response.IsSuccessStatusCode)
+            {
+                LiveSectionStatusText.Text = "تعذر حذف القسم: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadLiveSectionsAsync();
+            LiveSectionNameBox.Clear();
+            LiveSectionStatusText.Text = "تم حذف القسم. القنوات المرتبطة به بقيت محفوظة وستظهر في الرئيسية.";
+        }
+        catch (Exception ex) { LiveSectionStatusText.Text = "تعذر حذف القسم: " + ex.Message; }
+    }
+
+    private async void UploadLiveSectionCover_Click(object sender, RoutedEventArgs e)
+    {
+        if (LiveSectionsGrid.SelectedItem is not LiveSectionAdmin selected)
+        {
+            LiveSectionStatusText.Text = "حدد القسم واحفظه أولاً ثم ارفع غلافه.";
+            return;
+        }
+        var dialog = new OpenFileDialog
+        {
+            Title = "اختر صورة غلاف القسم",
+            Filter = "صور الغلاف|*.jpg;*.jpeg;*.png;*.webp",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(dialog.FileName);
+            if (bytes.LongLength > 5L * 1024 * 1024)
+            {
+                LiveSectionStatusText.Text = "حجم الغلاف يجب ألا يتجاوز 5 ميجابايت.";
+                return;
+            }
+            using var form = new MultipartFormDataContent();
+            var image = new ByteArrayContent(bytes);
+            var contentType = Path.GetExtension(dialog.FileName).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => "image/jpeg"
+            };
+            image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            form.Add(image, "image", Path.GetFileName(dialog.FileName));
+            var response = await _http.PostAsync("/api/admin/live-sections/" + Uri.EscapeDataString(selected.Id) + "/cover", form);
+            if (!response.IsSuccessStatusCode)
+            {
+                LiveSectionStatusText.Text = "تعذر رفع غلاف القسم: " + await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadLiveSectionsAsync();
+            LiveSectionStatusText.Text = "تم رفع غلاف القسم وحفظه داخل بيانات الاستراحة.";
+        }
+        catch (Exception ex) { LiveSectionStatusText.Text = "تعذر رفع غلاف القسم: " + ex.Message; }
     }
 
     private async void TestLiveChannel_Click(object sender, RoutedEventArgs e)
@@ -3338,7 +3469,7 @@ public partial class MainWindow : Window
         {
             var selected = LiveChannelsGrid.SelectedItem as LiveChannelAdmin;
             var response = await _http.PostAsJsonAsync("/api/admin/live-channels",
-                new { id = selected?.Id, name, url, isEnabled = LiveChannelEnabledBox.IsChecked == true });
+                new { id = selected?.Id, name, url, isEnabled = LiveChannelEnabledBox.IsChecked == true, sectionId = LiveChannelSectionBox.SelectedValue as string });
             if (!response.IsSuccessStatusCode)
             {
                 LiveChannelStatusText.Text = "تعذر حفظ القناة: " + await response.Content.ReadAsStringAsync();
