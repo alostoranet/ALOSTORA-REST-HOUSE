@@ -85,7 +85,8 @@ header.is-inner-page #headerBackNav{background:linear-gradient(135deg,#203d55,#1
 /* Compact three-column catalogue on phones; keep desktop rails unchanged. */
 @media(max-width:600px){
  main{padding:14px 10px 26px}
- .catalog-grid{display:flex;flex-wrap:wrap;gap:9px;overflow-x:visible;overflow-y:visible;scroll-snap-type:none;padding:3px 0 12px}
+ .live-channel-section{grid-column:1/-1;min-width:0}.live-section-channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.live-channel-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:center;min-width:0}.live-channel-card img{display:block}
+.catalog-grid{display:flex;flex-wrap:wrap;gap:9px;overflow-x:visible;overflow-y:visible;scroll-snap-type:none;padding:3px 0 12px}
  .catalog-grid>.catalog-card{flex:0 0 calc((100% - 18px)/3);width:calc((100% - 18px)/3);min-width:0;scroll-snap-align:none;padding:5px;gap:5px;border-radius:10px}
  .catalog-grid>.catalog-empty{flex:0 0 100%;width:100%}
  .catalog-grid .catalog-open-button{gap:5px}
