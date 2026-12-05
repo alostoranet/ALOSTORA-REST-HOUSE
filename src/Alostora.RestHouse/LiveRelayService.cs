@@ -21,8 +21,11 @@ public sealed class LiveRelayService : IDisposable
         public Process? Process;
         public DateTime LastRequestUtc = DateTime.UtcNow;
         public string? Error;
-        // Bitrate advertised by the source metadata when the provider supplies it.
-        public long SourceBitrate;
+        // Input media packet counters parsed from FFmpeg demuxer diagnostics.
+        public long SourceBytes;
+        public long LastSourceRateBytes;
+        public DateTime LastSourceRateUtc = DateTime.UtcNow;
+        public double SourceMbps;
     }
 
     private readonly LiveStreamSettingsService _settings;
@@ -82,7 +85,7 @@ public sealed class LiveRelayService : IDisposable
                     WorkingDirectory = relay.Directory
                 };
 
-                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "warning", "-y" };
+                var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "info", "-debug_ts", "-y" };
                 if (channel.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     channel.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     args.AddRange(new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5" });
@@ -103,6 +106,11 @@ public sealed class LiveRelayService : IDisposable
                 process.ErrorDataReceived += (_, e) =>
                 {
                     if (string.IsNullOrWhiteSpace(e.Data)) return;
+                    if (TryReadInputPacketSize(e.Data, out var packetBytes))
+                    {
+                        Interlocked.Add(ref relay.SourceBytes, packetBytes);
+                        return;
+                    }
                     if (e.Data.Contains("error", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
                         e.Data.Contains("invalid", StringComparison.OrdinalIgnoreCase))
@@ -121,7 +129,13 @@ public sealed class LiveRelayService : IDisposable
                     process.BeginErrorReadLine();
                     relay.Process = process;
                     relay.Error = null;
-                    relay.SourceBitrate = Math.Max(0, codecs.Bitrate);
+                    Interlocked.Exchange(ref relay.SourceBytes, 0);
+                    lock (relay)
+                    {
+                        relay.LastSourceRateBytes = 0;
+                        relay.LastSourceRateUtc = DateTime.UtcNow;
+                        relay.SourceMbps = 0;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -191,6 +205,20 @@ public sealed class LiveRelayService : IDisposable
             try { processId = process!.Id; } catch { }
         }
 
+        var sourceBytes = Interlocked.Read(ref relay.SourceBytes);
+        lock (relay)
+        {
+            var now = DateTime.UtcNow;
+            var elapsed = (now - relay.LastSourceRateUtc).TotalSeconds;
+            if (elapsed >= 0.5)
+            {
+                var delta = Math.Max(0, sourceBytes - relay.LastSourceRateBytes);
+                relay.SourceMbps = delta * 8d / elapsed / 1_000_000d;
+                relay.LastSourceRateBytes = sourceBytes;
+                relay.LastSourceRateUtc = now;
+            }
+        }
+
         long bufferedBytes = 0;
         try
         {
@@ -205,10 +233,25 @@ public sealed class LiveRelayService : IDisposable
             isRunning = running,
             processId,
             bufferedHlsBytes = bufferedBytes,
-            sourceMbps = running ? relay.SourceBitrate / 1_000_000d : 0d,
-            sourceRateAvailable = running && relay.SourceBitrate > 0,
+            sourceBytes,
+            sourceMbps = running ? relay.SourceMbps : 0d,
+            sourceRateAvailable = running && sourceBytes > 0,
             error = relay.Error
         };
+    }
+
+    private static bool TryReadInputPacketSize(string line, out long bytes)
+    {
+        bytes = 0;
+        // Count demuxed input packets only, never encoder/HLS output packets.
+        if (!line.Contains("demuxer ->", StringComparison.OrdinalIgnoreCase)) return false;
+        var marker = line.IndexOf("pkt_size:", StringComparison.OrdinalIgnoreCase);
+        if (marker < 0) return false;
+        var start = marker + "pkt_size:".Length;
+        while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
+        var end = start;
+        while (end < line.Length && char.IsDigit(line[end])) end++;
+        return end > start && long.TryParse(line.AsSpan(start, end - start), out bytes) && bytes > 0;
     }
 
     public string? GetLastError(string id) =>
