@@ -64,7 +64,7 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
         public string SourceSpeedLabel => Relay?.IsRunning == true
             ? (Relay.SourceRateAvailable ? $"{Relay.SourceMbps:0.00} Mbps" : "بانتظار بيانات الوسائط")
             : "متوقف";
-        public string SourceBytesLabel => FormatStorageBytes(Relay?.SourceBytes ?? 0);
+        public string SourceBytesLabel => Relay?.SourceRateAvailable == true ? FormatStorageBytes(Relay.SourceBytes) : "غير متاح حالياً";
         public string DeliveredSpeedLabel => $"{Stats.DeliveredMbps:0.00} Mbps";
         public string DeliveredBytesLabel => FormatStorageBytes(Stats.DeliveredBytes);
         public string RelayProcessLabel => Relay?.IsRunning == true ? $"FFmpeg #{Relay.ProcessId}" : "متوقف";
@@ -3252,12 +3252,10 @@ private sealed record LiveChannelAdmin(string Id, string Name, string Url, bool 
             var bytes = rows.Sum(x => x.Stats.DeliveredBytes);
             var mbps = rows.Sum(x => x.Stats.DeliveredMbps);
             var activeRelays = rows.Count(x => x.Relay?.IsRunning == true);
-            var sourceMbps = rows.Sum(x => x.Relay?.SourceMbps ?? 0);
-            var sourceBytes = rows.Sum(x => x.Relay?.SourceBytes ?? 0);
             LiveMonitoringSummaryText.Text =
-                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | معدل وسائط المصدر (تقديري): {sourceMbps:0.00} Mbps | حجم وسائط المصدر (تقديري): {FormatStorageBytes(sourceBytes)} | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
+                $"المشاهدون النشطون: {viewers:N0} | عمليات FFmpeg: {activeRelays} | قياس سحب المصدر: غير متاح حالياً | التوزيع المحلي: {mbps:0.00} Mbps | المرسل للعملاء: {FormatStorageBytes(bytes)}. التحديث كل ثانيتين.";
             if (SystemLiveSummaryText is not null)
-                SystemLiveSummaryText.Text = $"وسائط المصدر (تقديري): {sourceMbps:0.00} Mbps | البث: {activeRelays} | المشاهدون: {viewers:N0}";
+                SystemLiveSummaryText.Text = $"قياس سحب المصدر: غير متاح | البث: {activeRelays} | المشاهدون: {viewers:N0}";
         }
         catch (Exception ex)
         {
