@@ -3234,10 +3234,12 @@ public partial class MainWindow : Window
     private void ClearLiveChannel_Click(object sender, RoutedEventArgs e)
     {
         LiveChannelsGrid.SelectedItem = null;
+        LiveChannelsGrid.UnselectAll();
         LiveChannelNameBox.Clear();
         LiveChannelUrlBox.Clear();
         LiveChannelEnabledBox.IsChecked = true;
-        LiveChannelStatusText.Text = "أدخل بيانات قناة جديدة.";
+        LiveChannelStatusText.Text = "وضع إضافة قناة جديدة: أدخل الاسم ومسار البث ثم اضغط حفظ القناة.";
+        LiveChannelNameBox.Focus();
     }
 
     private async void TestLiveChannel_Click(object sender, RoutedEventArgs e)
