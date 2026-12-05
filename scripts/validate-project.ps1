@@ -35,18 +35,18 @@ Write-Host "PASS: live channel artwork is validated, stored locally, and display
 $liveSectionsPath = Join-Path $root "src/Alostora.RestHouse/LiveSectionService.cs"
 $liveSections = Get-Content $liveSectionsPath -Raw
 $liveSettings = Get-Content (Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs") -Raw
-if ($liveSections -notmatch 'live-sections.json' -or
-    $liveSettings -notmatch 'string? SectionId = null' -or
-    $app -notmatch 'new LiveSectionService(root)' -or
-    $app -notmatch 'live.Save(request.Id,request.Name,request.Url,request.IsEnabled,request.SectionId)' -or
-    $app -notmatch 'covers.Save("section",id,stream,file.FileName)' -or
-    $xaml -notmatch 'x:Name="LiveChannelSectionBox"' -or
-    $xaml -notmatch 'Click="SaveLiveSection_Click"' -or
-    $xaml -notmatch 'Click="UploadLiveSectionCover_Click"' -or
-    $code -notmatch 'sections.List(enabledOnly:true)' -or
-    $html -notmatch 'localLiveSections=await sectionsResponse.json()' -or
-    $html -notmatch 'const unassigned=localLiveChannels.filter(x=>!x.sectionId||!sectionIds.has(x.sectionId))' -or
-    $html -notmatch 'section.coverUrl') {
+if (-not $liveSections.Contains('live-sections.json') -or
+    -not $liveSettings.Contains('string? SectionId = null') -or
+    -not $app.Contains('new LiveSectionService(root)') -or
+    -not $app.Contains('live.Save(request.Id,request.Name,request.Url,request.IsEnabled,request.SectionId)') -or
+    -not $app.Contains('covers.Save("section",id,stream,file.FileName)') -or
+    -not $xaml.Contains('x:Name="LiveChannelSectionBox"') -or
+    -not $xaml.Contains('Click="SaveLiveSection_Click"') -or
+    -not $xaml.Contains('Click="UploadLiveSectionCover_Click"') -or
+    -not $app.Contains('sections.List(enabledOnly:true)') -or
+    -not $html.Contains('localLiveSections=await sectionsResponse.json()') -or
+    -not $html.Contains('const unassigned=localLiveChannels.filter(x=>!x.sectionId||!sectionIds.has(x.sectionId))') -or
+    -not $html.Contains('section.coverUrl')) {
     throw "Optional live sections, uncategorized home channels, or section artwork is incomplete."
 }
 Write-Host "PASS: live sections are optional; uncategorized channels remain on home; section and channel artwork are rendered."
