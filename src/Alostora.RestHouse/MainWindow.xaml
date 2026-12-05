@@ -520,15 +520,15 @@
 <StackPanel>
 <TextBlock Text="مراقبة المشاهدة والتوزيع المحلي" FontSize="16" FontWeight="Bold" Foreground="#142D4A"/>
 <TextBlock x:Name="LiveMonitoringSummaryText" Text="جارٍ جمع إحصائيات المشاهدة..." Foreground="#245B87" TextWrapping="Wrap" Margin="0,6,0,0"/>
-<TextBlock Text="تنبيه: هذا العداد يقيس حجم الوسائط التي يعيد FFmpeg تغليفها داخلياً (تقديري)، وليس حجم نقل الإنترنت الفعلي؛ لا يشمل ترويسات وبروتوكولات النقل أو إعادة الإرسال. يجري فصل هذا الرقم عن التوزيع المحلي للمشاهدين. سيظهر قياس الشبكة الفعلي بشكل مستقل عند توفره." Foreground="#80551A" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"/>
+<TextBlock Text="قياس سحب المصدر عبر الشبكة غير متاح حالياً؛ لن نعرض حجم الوسائط المعاد تغليفها على أنه استهلاك إنترنت. يجري قياس التوزيع المحلي للمشاهدين بشكل مستقل، ولا يدخل ضمن سحب المصدر." Foreground="#80551A" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"/>
 </StackPanel>
 </Border>
 <DataGrid x:Name="LiveMonitoringGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="110" MaxHeight="260">
 <DataGrid.Columns>
 <DataGridTextColumn Header="القناة" Binding="{Binding Name}" Width="*"/>
 <DataGridTextColumn Header="عملية FFmpeg" Binding="{Binding RelayProcessLabel}" Width="115"/>
-<DataGridTextColumn Header="معدل الوسائط (تقديري)" Binding="{Binding SourceSpeedLabel}" Width="130"/>
-<DataGridTextColumn Header="حجم الوسائط (تقديري)" Binding="{Binding SourceBytesLabel}" Width="110"/>
+<DataGridTextColumn Header="سحب المصدر Mbps" Binding="{Binding SourceSpeedLabel}" Width="130"/>
+<DataGridTextColumn Header="حجم سحب المصدر" Binding="{Binding SourceBytesLabel}" Width="110"/>
 
 <DataGridTextColumn Header="المشاهدون الآن" Binding="{Binding ViewersLabel}" Width="110"/>
 <DataGridTextColumn Header="سرعة التوزيع" Binding="{Binding DeliveredSpeedLabel}" Width="115"/>
