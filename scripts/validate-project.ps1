@@ -679,14 +679,24 @@ if ($xaml -notmatch 'CustomerLiveBroadcastUrlBox' -or
 # Local live relay is an independent LAN listener; source URLs stay server-side and the customer receives only a local HLS URL.
 $relayPath = Join-Path $root "src/Alostora.RestHouse/LiveRelayService.cs"
 $liveSettingsPath = Join-Path $root "src/Alostora.RestHouse/LiveStreamSettingsService.cs"
+$monitorPath = Join-Path $root "src/Alostora.RestHouse/LiveViewerTracker.cs"
 $relay = Get-Content $relayPath -Raw
 $liveSettings = Get-Content $liveSettingsPath -Raw
+$monitor = Get-Content $monitorPath -Raw
 if ($app -notmatch 'ListenAnyIP\(8098\)' -or
     $app -notmatch 'MapGet\("/live/\{id\}/index\.m3u8"' -or
     $app -notmatch 'MapGet\("/live/\{id\}/\{fileName\}"' -or
     $app -notmatch 'MapGet\("/api/live-channels"' -or
     $app -notmatch 'MapPost\("/api/admin/live-channels/test"' -or
     $app -notmatch 'MapPost\("/api/admin/live-channels"' -or
+    $app -notmatch 'MapGet\("/api/admin/live-monitoring"' -or
+    $app -notmatch 'MapPost\("/live/\{id\}/viewer/\{viewerId\}"' -or
+    $app -notmatch 'MapDelete\("/live/\{id\}/viewer/\{viewerId\}"' -or
+    $monitor -notmatch 'Heartbeat\(' -or
+    $monitor -notmatch 'AddDeliveredBytes\(' -or
+    $xaml -notmatch 'LiveMonitoringGrid' -or
+    $code -notmatch 'RefreshLiveMonitoringAsync' -or
+    $html -notmatch 'startLocalLiveHeartbeat' -or
     $relay -notmatch 'GetPlaylistAsync' -or
     $relay -notmatch 'ResolveFfmpeg' -or
     $relay -notmatch 'ProbeCodecsAsync' -or
